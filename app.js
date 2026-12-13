@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 
 // ---------------------------------------------------------------------------
 // FTMS-Konstanten
@@ -22,7 +22,8 @@ const OP_START_RESUME = 0x07;
 const OP_STOP_PAUSE = 0x08;
 const OP_RESPONSE = 0x80;
 
-const LOG_MAX_LINES = 300;
+const LOG_MAX_EVENTS = 1000; // Verbindung, Control Point, Status …
+const LOG_MAX_DATA = 200;    // Messdaten-Pakete (Indoor Bike Data)
 const ERG_MAX_WATT = 400;         // eigene Obergrenze, unabhängig vom Trainer
 const ERG_DEFAULT_WATT = 100;
 const CP_TIMEOUT_MS = 3000;       // Wartezeit auf Control-Point-Antwort
@@ -389,13 +390,77 @@ if (typeof document !== 'undefined') {
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
   }
 
+  // Log in zwei Puffern: Ereignisse (Verbindung, Control Point, Status) bleiben
+  // lange erhalten, Messdaten-Pakete nur die letzten LOG_MAX_DATA. Angezeigt
+  // werden beide zeitlich gemischt (nach laufender Nummer).
+  const logEvents = [];
+  const logData = [];
+  let logSeq = 0;
+  let dataPackets = 0;
+  let dataDuplicates = 0;
+  let logRenderPending = false;
+
+  function pushLimited(list, max, entry) {
+    list.push(entry);
+    if (list.length > max) list.splice(0, list.length - max);
+  }
+
+  function dataLine(e) {
+    return `${e.time}  ${e.hex}  | ${e.text}` + (e.count > 1 ? `  (×${e.count})` : '');
+  }
+
+  function logLines() {
+    const out = [];
+    let i = 0;
+    let j = 0;
+    while (i < logEvents.length || j < logData.length) {
+      if (j >= logData.length || (i < logEvents.length && logEvents[i].seq < logData[j].seq)) {
+        out.push(logEvents[i++].line);
+      } else {
+        out.push(dataLine(logData[j++]));
+      }
+    }
+    return out;
+  }
+
+  // Höchstens einmal pro Frame neu zeichnen (der Trainer schickt mehrere Pakete pro Sekunde)
+  function renderLog() {
+    if (logRenderPending) return;
+    logRenderPending = true;
+    const draw = () => {
+      logRenderPending = false;
+      ui.log.textContent = logLines().join('\n');
+      ui.log.scrollTop = ui.log.scrollHeight;
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(draw);
+    else setTimeout(draw, 0);
+  }
+
   function log(msg) {
-    const time = timestamp();
-    const lines = ui.log.textContent ? ui.log.textContent.split('\n') : [];
-    lines.push(`${time}  ${msg}`);
-    if (lines.length > LOG_MAX_LINES) lines.splice(0, lines.length - LOG_MAX_LINES);
-    ui.log.textContent = lines.join('\n');
-    ui.log.scrollTop = ui.log.scrollHeight;
+    pushLimited(logEvents, LOG_MAX_EVENTS, { seq: logSeq++, line: `${timestamp()}  ${msg}` });
+    renderLog();
+  }
+
+  // Messdaten-Paket loggen. Ist es byte-gleich mit dem vorherigen Paket, wird
+  // nur dessen Zähler erhöht (der Trainer schickt viele Pakete doppelt).
+  function logPacket(hex, text) {
+    dataPackets++;
+    const last = logData[logData.length - 1];
+    if (last && last.hex === hex) {
+      last.count++;
+      dataDuplicates++;
+    } else {
+      pushLimited(logData, LOG_MAX_DATA, { seq: logSeq++, time: timestamp(), hex, text, count: 1 });
+    }
+    renderLog();
+  }
+
+  function clearLog() {
+    logEvents.length = 0;
+    logData.length = 0;
+    dataPackets = 0;
+    dataDuplicates = 0;
+    renderLog();
   }
 
   // --- Messwerte -------------------------------------------------------------
@@ -417,9 +482,9 @@ if (typeof document !== 'undefined') {
         .filter(([k]) => k !== 'flags')
         .map(([k, v]) => `${k}=${formatLogValue(k, v)}`)
         .join(' ');
-      log(`${hex}  | flags=0x${d.flags.toString(16).padStart(4, '0')} ${fields}`);
+      logPacket(hex, `flags=0x${d.flags.toString(16).padStart(4, '0')} ${fields}`);
     } catch (err) {
-      log(`${hex}  | FEHLER: ${err.message}`);
+      log(`${hex}  | FEHLER Indoor Bike Data: ${err.message}`);
     }
   }
 
@@ -838,9 +903,11 @@ if (typeof document !== 'undefined') {
       `Erstellt: ${new Date().toLocaleString('de-DE')}`,
       `Gerät: ${session === 'demo' ? 'Demo' : device ? (device.name || '(ohne Namen)') : '-'}`,
       `Browser: ${navigator.userAgent}`,
+      `Messdaten-Pakete: ${dataPackets} (davon ${dataDuplicates} doppelt), im Log die letzten ${LOG_MAX_DATA} verschiedenen`,
       '',
     ];
-    return header.join('\n') + (ui.log.textContent || '(Log ist leer)');
+    const lines = logLines();
+    return header.join('\n') + (lines.length ? lines.join('\n') : '(Log ist leer)');
   }
 
   // Kurze Rückmeldung direkt auf dem Knopf
@@ -929,7 +996,7 @@ if (typeof document !== 'undefined') {
   ui.ergStartBtn.addEventListener('click', ergStart);
   ui.ergStopBtn.addEventListener('click', ergStop);
   ui.stepBtns.forEach((btn) => btn.addEventListener('click', () => changeTarget(Number(btn.dataset.step))));
-  ui.clearLogBtn.addEventListener('click', () => { ui.log.textContent = ''; });
+  ui.clearLogBtn.addEventListener('click', clearLog);
   ui.copyLogBtn.addEventListener('click', copyLog);
   ui.shareLogBtn.addEventListener('click', shareLog);
   window.addEventListener('beforeunload', () => {

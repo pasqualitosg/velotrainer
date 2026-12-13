@@ -21,6 +21,14 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 
 - Control Point `0x2AD9` (write + indicate)
 - `requestDevice`: Filter auf Dienst `0x1826`, `optionalServices: [0x1818]` (Cycling Power)
 
+## Tacx Flux 2 – gemessen (Test 13.12.2026, Version 5)
+- Feature `82 40 00 00 0c a0 00 00`: Messwerte Kadenz, Widerstandsstufe, Leistung; Zielvorgaben Widerstand, Leistung (ERG), Simulation, Spin Down (kein Radumfang).
+- Power Range 0–800 W, Schritt 1 W · Resistance Range 0–100, Schritt 0.1.
+- Indoor Bike Data immer Flags `0x0044` (Tempo, Kadenz, Leistung) in einem Paket, 3–4 Pakete/s, etwa die Hälfte byte-gleiche Wiederholungen.
+- Alle CP-Befehle (0x00, 0x07, 0x05, 0x08) mit Erfolg beantwortet, Antwort nach ca. 150–300 ms. Nach Set Target Power kommt Status `0x08` (Zielleistung geändert).
+- Status `0x04`/`0x02` (gestartet/gestoppt) schickt der Trainer **nicht**.
+- ERG regelt in ca. 3 s auf das Ziel ein; bei Kadenzwechsel kurzes Überschwingen. Nach Stop meldet er noch ca. 3 s die letzte Leistung, dann Grundwiderstand.
+
 ## ERG-Ablauf (Control Point)
 - Beim Verbinden: Feature + Ranges lesen und loggen → Indoor Bike Data + Status abonnieren → **zuerst Indications am Control Point**, dann `Request Control` (0x00).
 - „ERG starten“: `Start/Resume` (0x07), dann `Set Target Power` (0x05 + sint16 W).
@@ -34,6 +42,11 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 
 - Knopf „Demo“: simulierter Trainer ohne Bluetooth (geht auch auf Geräten ohne Web Bluetooth).
 - Erzeugt echte FTMS-Bytes (Feature, Ranges, Indoor Bike Data, CP-Antworten, Status) und schickt sie durch dieselben Parser.
 - Im ERG-Modus nähern sich die gemessenen Watt dem Ziel an; ohne ERG pendeln sie um 120 W.
+
+## Debug-Log
+- Zwei Puffer, zeitlich gemischt angezeigt: Ereignisse (Verbindung, Control Point, Status, Fehler) bis 1000 Zeilen, Messdaten-Pakete nur die letzten 200.
+- Ein Paket, das byte-gleich mit dem vorherigen ist, erzeugt keine neue Zeile, sondern erhöht `(×N)` an der letzten.
+- Kopf von Kopieren/Teilen enthält Anzahl Pakete und Duplikate.
 
 ## Indoor Bike Data – Parser-Regeln
 - Erste 2 Byte: Flags (uint16, little endian). Danach Felder in Reihenfolge der Flag-Bits, alle little endian.
@@ -51,7 +64,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **5**.
+- Aktuelle Version: **6**.
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
