@@ -26,6 +26,11 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `TACX FLUX-2 
 - Der Trainer verteilt Daten auf mehrere Pakete → **jedes Paket einzeln auswerten**, nur enthaltene Felder aktualisieren.
 - Rohdaten werden als Hex im Debug-Bereich geloggt.
 
+## Repository / Hosting
+- GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
+- GitHub Pages (aus `main`, Root): https://pasqualitosg.github.io/velotrainer/ – jeder Push auf `main` wird automatisch veröffentlicht.
+- Commits laufen über die GitHub-Noreply-Adresse (lokal im Repo konfiguriert), nicht über die private E-Mail.
+
 ## Lokal starten
 ```
 npx --yes http-server -p 8000 -c-1
