@@ -86,6 +86,8 @@ if (typeof document !== 'undefined') {
     log: $('log'),
     deviceInfo: $('deviceInfo'),
     clearLogBtn: $('clearLogBtn'),
+    copyLogBtn: $('copyLogBtn'),
+    shareLogBtn: $('shareLogBtn'),
     unsupported: $('unsupported'),
   };
 
@@ -109,8 +111,15 @@ if (typeof document !== 'undefined') {
     ui.speed.textContent = '--';
   }
 
+  // Uhrzeit mit Millisekunden, damit man aufgeteilte Pakete zeitlich zuordnen kann
+  function timestamp() {
+    const d = new Date();
+    const pad = (n, l = 2) => String(n).padStart(l, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+  }
+
   function log(msg) {
-    const time = new Date().toLocaleTimeString('de-DE', { hour12: false });
+    const time = timestamp();
     const lines = ui.log.textContent ? ui.log.textContent.split('\n') : [];
     lines.push(`${time}  ${msg}`);
     if (lines.length > LOG_MAX_LINES) lines.splice(0, lines.length - LOG_MAX_LINES);
@@ -206,6 +215,78 @@ if (typeof document !== 'undefined') {
     device.gatt.disconnect(); // löst gattserverdisconnected -> onDisconnected aus
   }
 
+  // --- Log kopieren / teilen ----------------------------------------------
+
+  function logText() {
+    const header = [
+      'Velotrainer Debug-Log',
+      `Erstellt: ${new Date().toLocaleString('de-DE')}`,
+      `Gerät: ${device ? (device.name || '(ohne Namen)') : '-'}`,
+      `Browser: ${navigator.userAgent}`,
+      '',
+    ];
+    return header.join('\n') + (ui.log.textContent || '(Log ist leer)');
+  }
+
+  // Kurze Rückmeldung direkt auf dem Knopf
+  function flashButton(btn, text) {
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = text;
+    clearTimeout(btn._flashTimer);
+    btn._flashTimer = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1500);
+  }
+
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    // Fallback für ältere Browser
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (!ok) throw new Error('Kopieren nicht möglich');
+  }
+
+  async function copyLog() {
+    try {
+      await copyToClipboard(logText());
+      flashButton(ui.copyLogBtn, 'Kopiert ✓');
+    } catch (err) {
+      flashButton(ui.copyLogBtn, 'Fehler');
+      log(`Kopieren fehlgeschlagen: ${err.message}`);
+    }
+  }
+
+  async function shareLog() {
+    const text = logText();
+    const data = { title: 'Velotrainer Debug-Log', text };
+    if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) {
+      // Kein Teilen-Menü (z. B. Desktop-Chrome): ersatzweise kopieren
+      try {
+        await copyToClipboard(text);
+        flashButton(ui.shareLogBtn, 'Kein Teilen – kopiert');
+      } catch (err) {
+        flashButton(ui.shareLogBtn, 'Nicht möglich');
+      }
+      return;
+    }
+    try {
+      await navigator.share(data);
+    } catch (err) {
+      if (err.name !== 'AbortError') { // AbortError = Benutzer hat abgebrochen
+        log(`Teilen fehlgeschlagen: ${err.name}: ${err.message}`);
+        flashButton(ui.shareLogBtn, 'Fehler');
+      }
+    }
+  }
+
   // Init
   if (!navigator.bluetooth) {
     ui.unsupported.hidden = false;
@@ -215,6 +296,8 @@ if (typeof document !== 'undefined') {
   ui.connectBtn.addEventListener('click', connect);
   ui.disconnectBtn.addEventListener('click', disconnect);
   ui.clearLogBtn.addEventListener('click', () => { ui.log.textContent = ''; });
+  ui.copyLogBtn.addEventListener('click', copyLog);
+  ui.shareLogBtn.addEventListener('click', shareLog);
   window.addEventListener('beforeunload', () => {
     if (device && device.gatt.connected) {
       userDisconnect = true;

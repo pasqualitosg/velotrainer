@@ -75,7 +75,7 @@ button:disabled { background: #3a3f47; color: #8a9099; cursor: default; }
 .debug { margin: 0 1.5rem 1.5rem; font-size: 0.85rem; }
 .debug summary { cursor: pointer; color: #9aa0a6; }
 .device-info { margin: 0.5rem 0; color: #9aa0a6; }
-.debug-actions { margin: 0.5rem 0; }
+.debug-actions { margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .debug-actions button { padding: 0.25rem 0.7rem; font-size: 0.8rem; background: #3a3f47; }
 
 #log {
