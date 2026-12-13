@@ -1,0 +1,19 @@
+# Node / Tools
+node_modules/
+npm-debug.log*
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Lokale Einstellungen
+.env
+.env.*
+.claude/settings.local.json
+
+# Logs / Aufzeichnungen
+*.log

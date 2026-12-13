@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velotrainer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Velotrainer</h1>
+    <div class="controls">
+      <span id="status" class="status status-disconnected">Nicht verbunden</span>
+      <button id="connectBtn" type="button">Verbinden</button>
+      <button id="disconnectBtn" type="button" disabled>Trennen</button>
+    </div>
+  </header>
+
+  <p id="unsupported" class="warning" hidden>
+    Web Bluetooth ist in diesem Browser nicht verfügbar. Bitte Chrome oder Edge verwenden
+    und die Seite über http://localhost öffnen.
+  </p>
+
+  <main class="metrics">
+    <section class="metric">
+      <div class="label">Leistung</div>
+      <div class="value" id="power">--</div>
+      <div class="unit">Watt</div>
+    </section>
+    <section class="metric">
+      <div class="label">Kadenz</div>
+      <div class="value" id="cadence">--</div>
+      <div class="unit">U/min</div>
+    </section>
+    <section class="metric">
+      <div class="label">Tempo</div>
+      <div class="value" id="speed">--</div>
+      <div class="unit">km/h</div>
+    </section>
+  </main>
+
+  <details class="debug" open>
+    <summary>Debug</summary>
+    <div id="deviceInfo" class="device-info"></div>
+    <div class="debug-actions">
+      <button id="clearLogBtn" type="button">Log leeren</button>
+    </div>
+    <pre id="log"></pre>
+  </details>
+
+  <script src="app.js"></script>
+</body>
+</html>

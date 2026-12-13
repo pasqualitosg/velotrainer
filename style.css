@@ -1,0 +1,92 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #111418;
+  color: #e8eaed;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #2a2f36;
+}
+
+h1 { margin: 0; font-size: 1.4rem; }
+
+.controls { display: flex; align-items: center; gap: 0.75rem; }
+
+button {
+  font: inherit;
+  padding: 0.5rem 1.1rem;
+  border: 0;
+  border-radius: 6px;
+  background: #2f80ed;
+  color: #fff;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #1f6fd9; }
+button:disabled { background: #3a3f47; color: #8a9099; cursor: default; }
+
+.status {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.status-disconnected { background: #3a3f47; }
+.status-connecting   { background: #8a6d1a; }
+.status-connected    { background: #1e7a46; }
+.status-error        { background: #a3322b; }
+
+.warning {
+  margin: 1rem 1.5rem;
+  padding: 0.75rem 1rem;
+  background: #a3322b;
+  border-radius: 6px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.5rem;
+  padding: 2rem 1.5rem;
+}
+
+.metric {
+  background: #1a1e24;
+  border-radius: 12px;
+  padding: 1.5rem;
+  text-align: center;
+}
+.metric .label { font-size: 1.1rem; color: #9aa0a6; text-transform: uppercase; letter-spacing: 0.08em; }
+.metric .value {
+  font-size: clamp(4rem, 12vw, 8rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.metric .unit { font-size: 1.2rem; color: #9aa0a6; }
+
+.debug { margin: 0 1.5rem 1.5rem; font-size: 0.85rem; }
+.debug summary { cursor: pointer; color: #9aa0a6; }
+.device-info { margin: 0.5rem 0; color: #9aa0a6; }
+.debug-actions { margin: 0.5rem 0; }
+.debug-actions button { padding: 0.25rem 0.7rem; font-size: 0.8rem; background: #3a3f47; }
+
+#log {
+  margin: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.75rem;
+  background: #0b0d10;
+  border: 1px solid #2a2f36;
+  border-radius: 6px;
+  font-family: Consolas, "Courier New", monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
