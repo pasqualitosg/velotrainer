@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Velotrainer</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
@@ -13,6 +13,7 @@
       <span id="status" class="status status-disconnected">Nicht verbunden</span>
       <button id="connectBtn" type="button">Verbinden</button>
       <button id="disconnectBtn" type="button" disabled>Trennen</button>
+      <button id="demoBtn" type="button" class="secondary">Demo</button>
     </div>
   </header>
 
@@ -20,6 +21,36 @@
     Web Bluetooth ist in diesem Browser nicht verfügbar. Bitte Chrome oder Edge verwenden
     und die Seite über http://localhost öffnen.
   </p>
+
+  <section class="erg" aria-label="ERG-Modus">
+    <div class="erg-head">
+      <span>ERG-Modus</span>
+      <span id="ergState" class="erg-state erg-off">aus</span>
+    </div>
+    <div class="erg-compare">
+      <div class="erg-box erg-target">
+        <div class="label">Ziel</div>
+        <div class="value" id="targetPower">100</div>
+        <div class="unit">Watt</div>
+      </div>
+      <div class="erg-box">
+        <div class="label">Gemessen</div>
+        <div class="value" id="ergMeasured">--</div>
+        <div class="unit">Watt</div>
+      </div>
+    </div>
+    <div class="erg-steps">
+      <button type="button" data-step="-50">−50</button>
+      <button type="button" data-step="-10">−10</button>
+      <button type="button" data-step="10">+10</button>
+      <button type="button" data-step="50">+50</button>
+    </div>
+    <div id="ergRange" class="erg-range"></div>
+    <div class="erg-actions">
+      <button id="ergStartBtn" type="button" class="erg-start" disabled>ERG starten</button>
+      <button id="ergStopBtn" type="button" class="erg-stop" disabled>Widerstand aus</button>
+    </div>
+  </section>
 
   <main class="metrics">
     <section class="metric">
@@ -55,6 +86,6 @@
     <span id="versionWarning" class="version-warning" hidden></span>
   </footer>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

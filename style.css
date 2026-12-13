@@ -104,3 +104,79 @@ button:disabled { background: #3a3f47; color: #8a9099; cursor: default; }
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+button.secondary { background: #3a3f47; }
+button.secondary:hover:not(:disabled) { background: #4a505a; }
+
+/* --- ERG-Modus ----------------------------------------------------------- */
+.erg {
+  margin: 1.5rem 1.5rem 0;
+  padding: 1.25rem;
+  background: #1a1e24;
+  border-radius: 12px;
+}
+.erg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.1rem;
+  color: #9aa0a6;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.erg-state {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #fff;
+}
+.erg-off { background: #3a3f47; }
+.erg-on  { background: #1e7a46; }
+
+.erg-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.erg-box {
+  text-align: center;
+  padding: 0.75rem 0.25rem;
+  background: #111418;
+  border-radius: 10px;
+}
+.erg-box .label { font-size: 1rem; color: #9aa0a6; text-transform: uppercase; letter-spacing: 0.08em; }
+.erg-box .value {
+  font-size: clamp(3.5rem, 16vw, 7rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.erg-box .unit { color: #9aa0a6; }
+.erg-target .value { color: #ffb74d; }
+
+.erg-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+}
+.erg-steps button {
+  min-height: 3.5rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.erg-range { margin: 0.6rem 0; text-align: center; color: #9aa0a6; font-size: 0.9rem; }
+
+.erg-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.6rem;
+}
+.erg-actions button { min-height: 4rem; font-size: 1.3rem; font-weight: 700; }
+.erg-start { background: #1e7a46; }
+.erg-start:hover:not(:disabled) { background: #186a3c; }
+.erg-stop { background: #d32f2f; }
+.erg-stop:hover:not(:disabled) { background: #b71c1c; }
