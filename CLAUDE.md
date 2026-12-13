@@ -26,6 +26,14 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `TACX FLUX-2 
 - Der Trainer verteilt Daten auf mehrere Pakete → **jedes Paket einzeln auswerten**, nur enthaltene Felder aktualisieren.
 - Rohdaten werden als Hex im Debug-Bereich geloggt.
 
+## Versionsnummer (Cache-Busting) – bei JEDER Änderung beachten
+Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem Cache. Deshalb:
+- In `index.html` werden die Dateien mit Versionsnummer eingebunden: `style.css?v=N` und `app.js?v=N`.
+- In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
+- **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
+- Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
+- Aktuelle Version: **3**.
+
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
 - GitHub Pages (aus `main`, Root): https://pasqualitosg.github.io/velotrainer/ – jeder Push auf `main` wird automatisch veröffentlicht.

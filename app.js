@@ -1,5 +1,8 @@
 'use strict';
 
+// Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html
+const APP_VERSION = 3;
+
 // ---------------------------------------------------------------------------
 // FTMS-Konstanten
 // ---------------------------------------------------------------------------
@@ -219,7 +222,7 @@ if (typeof document !== 'undefined') {
 
   function logText() {
     const header = [
-      'Velotrainer Debug-Log',
+      `Velotrainer Debug-Log (Version ${APP_VERSION})`,
       `Erstellt: ${new Date().toLocaleString('de-DE')}`,
       `Gerät: ${device ? (device.name || '(ohne Namen)') : '-'}`,
       `Browser: ${navigator.userAgent}`,
@@ -287,7 +290,22 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  // Version anzeigen. Die Nummer kommt aus der geladenen app.js; weicht sie von
+  // ?v= in index.html ab, ist noch eine alte Datei im Cache.
+  function showVersion() {
+    $('appVersion').textContent = String(APP_VERSION);
+    const script = document.querySelector('script[src*="app.js"]');
+    const htmlVersion = script && new URL(script.src).searchParams.get('v');
+    if (htmlVersion && htmlVersion !== String(APP_VERSION)) {
+      const warn = $('versionWarning');
+      warn.textContent = `Achtung: Seite erwartet Version ${htmlVersion}, geladen ist app.js Version ${APP_VERSION}. Seite neu laden.`;
+      warn.hidden = false;
+    }
+  }
+
   // Init
+  showVersion();
+  log(`Velotrainer Version ${APP_VERSION} gestartet.`);
   if (!navigator.bluetooth) {
     ui.unsupported.hidden = false;
     ui.connectBtn.disabled = true;
