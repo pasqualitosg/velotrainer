@@ -1,6 +1,6 @@
 # Velotrainer
 
-Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `TACX FLUX-2 17032`).
+Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 17032`; der Name spielt für die Verbindung keine Rolle, gefiltert wird auf den FTMS-Dienst).
 
 ## Stand / Phasen
 - **Phase 1 (aktuell):** verbinden und Messwerte live anzeigen (Watt, Kadenz, Tempo). **Keine Widerstandssteuerung.**
@@ -32,7 +32,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **3**.
+- Aktuelle Version: **4**.
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)

@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 
 // ---------------------------------------------------------------------------
 // FTMS-Konstanten
@@ -61,6 +61,19 @@ function parseIndoorBikeData(dataView) {
   return result;
 }
 
+// Feste Nachkommastellen je Feld (nach Auflösung laut FTMS), damit das Log
+// einheitlich ist: speed=19.00 statt speed=19, cadence=46.0 statt cadence=46.
+const LOG_DECIMALS = {
+  speed: 2, avgSpeed: 2,          // 0.01 km/h
+  cadence: 1, avgCadence: 1,      // 0.5 1/min
+  metabolicEquivalent: 1,         // 0.1 MET
+};
+
+function formatLogValue(key, value) {
+  const decimals = LOG_DECIMALS[key];
+  return decimals !== undefined && typeof value === 'number' ? value.toFixed(decimals) : String(value);
+}
+
 function toHex(dataView) {
   const parts = [];
   for (let i = 0; i < dataView.byteLength; i++) {
@@ -71,7 +84,7 @@ function toHex(dataView) {
 
 // Für Tests unter Node (im Browser ohne Wirkung)
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parseIndoorBikeData, toHex };
+  module.exports = { parseIndoorBikeData, toHex, formatLogValue };
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +155,7 @@ if (typeof document !== 'undefined') {
 
       const fields = Object.entries(d)
         .filter(([k]) => k !== 'flags')
-        .map(([k, v]) => `${k}=${typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : v}`)
+        .map(([k, v]) => `${k}=${formatLogValue(k, v)}`)
         .join(' ');
       log(`${hex}  | flags=0x${d.flags.toString(16).padStart(4, '0')} ${fields}`);
     } catch (err) {
