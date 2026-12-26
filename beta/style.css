@@ -280,12 +280,12 @@ main { padding: 0 1rem; max-width: 760px; margin: 0 auto; }
 /* --- Tab-Leiste unten ------------------------------------------------------------------- */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 0 max(0px, calc((100% - 760px) / 2)) env(safe-area-inset-bottom);
   background: rgba(15, 28, 38, 0.96); border-top: 1px solid var(--line);
 }
 .tabbar-btn {
-  font: inherit; font-size: 0.85rem; font-weight: 600; border: 0; background: transparent; color: var(--mist);
+  font: inherit; font-size: 0.8rem; font-weight: 600; border: 0; background: transparent; color: var(--mist);
   height: var(--tabbar-h); cursor: pointer; position: relative;
 }
 .tabbar-btn.is-active { color: var(--snow); }
@@ -335,3 +335,46 @@ main { padding: 0 1rem; max-width: 760px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* --- Pässe -------------------------------------------------------------------------------- */
+.climb-list { display: grid; gap: 0.7rem; margin-top: 0.6rem; }
+.cl-card { background: var(--rock); border-radius: var(--r-lg); padding: 0.85rem 0.9rem; }
+.cl-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+.cl-card h4 { margin: 0; font-family: var(--num); font-weight: 700; font-size: 1.25rem; line-height: 1.15; }
+.cl-card-from { color: var(--mist); font-size: 0.88rem; }
+.cl-level { font-size: 0.78rem; font-weight: 600; padding: 0.12rem 0.55rem; border-radius: 999px; white-space: nowrap; color: var(--night); }
+.cl-level-1 { background: #2fbf71; } .cl-level-2 { background: #9ccc3c; } .cl-level-3 { background: #f2c200; }
+.cl-level-4 { background: #ff8a3d; } .cl-level-5 { background: #e5484d; color: #fff; }
+.cl-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin: 0.55rem 0; }
+.cl-facts div { background: var(--night); border-radius: var(--r-sm); padding: 0.3rem 0.2rem; text-align: center; }
+.cl-facts b { display: block; font-family: var(--num); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cl-facts span { color: var(--mist); font-size: 0.72rem; }
+.cl-card p { margin: 0.2rem 0 0.5rem; color: var(--mist); font-size: 0.9rem; }
+.cl-card canvas { width: 100%; height: 58px; display: block; border-radius: 6px; background: var(--night); }
+.cl-source { font-size: 0.78rem; color: var(--mist); margin-top: 0.3rem; }
+.cl-source.is-real { color: var(--glacier); }
+.cl-card-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; align-items: center; flex-wrap: wrap; }
+.cl-card-actions .btn-primary { flex: 1; min-width: 7rem; }
+.cl-best { color: var(--signal); font-size: 0.88rem; margin-left: auto; white-space: nowrap; }
+
+.panel-climb { padding: 0.6rem; }
+.cl-view { position: relative; border-radius: var(--r-md); overflow: hidden; background: #5d8fbf; }
+.cl-canvas { width: 100%; height: min(46vh, 360px); display: block; }
+.cl-hud { position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.cl-grade {
+  font-family: var(--num); font-weight: 700; font-size: 2.6rem; line-height: 1; color: var(--snow);
+  background: rgba(15, 28, 38, 0.72); padding: 0.25rem 0.6rem; border-radius: var(--r-sm); font-variant-numeric: tabular-nums;
+}
+.cl-grade small { font-size: 0.5em; color: var(--mist); margin-left: 0.1em; }
+.cl-togo { text-align: right; background: rgba(15, 28, 38, 0.72); padding: 0.35rem 0.6rem; border-radius: var(--r-sm); font-size: 0.8rem; color: var(--mist); line-height: 1.35; }
+.cl-togo b { font-family: var(--num); font-size: 1.2rem; color: var(--snow); font-variant-numeric: tabular-nums; }
+.cl-name { position: absolute; left: 0.6rem; bottom: 0.5rem; font-family: var(--num); font-weight: 700; color: var(--snow); text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.cl-msg {
+  position: absolute; left: 50%; top: 38%; transform: translateX(-50%); max-width: 90%;
+  background: var(--signal); color: var(--signal-ink); font-weight: 700; padding: 0.5rem 0.9rem; border-radius: var(--r-md); text-align: center;
+}
+.cl-profile { width: 100%; height: 70px; display: block; margin-top: 0.5rem; border-radius: var(--r-sm); background: var(--night); }
+.cl-stats { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.82rem; color: var(--mist); justify-content: space-between; }
+.cl-stats b { color: var(--snow); font-family: var(--num); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cl-map { width: 100%; height: 140px; display: block; margin-top: 0.5rem; border-radius: var(--r-sm); background: #20323f; }
+.in-climb .climb { display: none; }

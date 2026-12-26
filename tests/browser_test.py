@@ -22,6 +22,16 @@ ZWO = """<workout_file><name>Import-Test</name><description>Aus dem Test</descri
 </workout></workout_file>"""
 
 
+def make_gpx(name, n=260, lat0=46.9, lon0=9.0):
+    pts = []
+    for i in range(n + 1):
+        lat = lat0 + i * 0.00018 + 0.0006 * __import__('math').sin(i / 15)
+        lon = lon0 + i * 0.00012
+        ele = 800 + i * 20 * (0.06 + 0.03 * __import__('math').sin(i / 40))
+        pts.append(f'<trkpt lat="{lat:.6f}" lon="{lon:.6f}"><ele>{ele:.1f}</ele></trkpt>')
+    return f'<?xml version="1.0"?><gpx version="1.1"><trk><name>{name}</name><trkseg>{"".join(pts)}</trkseg></trk></gpx>'
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -53,7 +63,7 @@ def main():
         page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' and 'fonts.g' not in m.text else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 7 angezeigt', page.inner_text('#appVersion') == '7')
+        check('Version 8 angezeigt', page.inner_text('#appVersion') == '8')
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
 
@@ -168,6 +178,62 @@ def main():
         page.click('#takeFtpBtn')
         check('FTP übernommen', page.evaluate('JSON.parse(localStorage.getItem("vt.settings")).ftp') != 250)
         page.click('#sumCloseBtn')
+
+        # Pässe
+        page.click('.tabbar-btn[data-go="climbs"]')
+        page.wait_for_timeout(600)
+        n = page.locator('.cl-card').count()
+        check(f'Mindestens 10 Pässe in der Liste ({n})', n >= 10)
+        page.screenshot(path=str(SHOTS / '14_paesse.png'), full_page=True)
+        page.locator('.cl-card', has_text='Klausenpass').locator('.js-ride').click()
+        page.wait_for_timeout(4500)
+        cl = page.evaluate('window.__vt.climb')
+        check('Pass-Fahrt Klausen läuft', cl and cl['id'] == 'klausen-linthal' and cl['dist'] > 0 and page.evaluate('window.__vt.state.mode') == 'climb')
+        page.screenshot(path=str(SHOTS / '15_klausen_start.png'), full_page=False)
+        page.evaluate('window.__vt.climbJump(10200)')
+        page.wait_for_timeout(2500)
+        g = page.evaluate('window.__vt.climb.grade')
+        check(f'Urnerboden flach ({g:.1f} %)', g < 3)
+        page.screenshot(path=str(SHOTS / '16_urnerboden.png'), full_page=False)
+        page.evaluate('window.__vt.climbJump(4200)')
+        page.wait_for_timeout(2500)
+        g = page.evaluate('window.__vt.climb.grade')
+        check(f'Claridenwand steil ({g:.1f} %)', g > 5.5)
+        page.screenshot(path=str(SHOTS / '17_clariden.png'), full_page=False)
+        page.click('.tabbar-btn[data-go="settings"]')
+        if not page.is_visible('#log'):
+            page.click('.debug summary')
+        log = page.inner_text('#log')
+        check('Steigung der Pass-Fahrt an den Trainer gesendet', 'Set Indoor Bike Simulation Parameters' in log and 'Pass-Fahrt gestartet: Klausenpass' in log)
+        page.click('.tabbar-btn[data-go="ride"]')
+        page.evaluate('window.__vt.addRideSeconds(3000, 210)')
+        page.evaluate('window.__vt.climbJump(30000)')
+        page.wait_for_timeout(2500)
+        sum_text = page.inner_text('#summary') if page.is_visible('#summary') else ''
+        check('Klausenpass bezwungen mit Zeit', 'Klausenpass bezwungen' in sum_text and 'Deine erste Zeit' in sum_text)
+        check('Abzeichen «Passhöhe!»', 'Passhöhe!' in sum_text)
+        page.screenshot(path=str(SHOTS / '18_pass_geschafft.png'), full_page=False)
+        page.click('#sumCloseBtn')
+
+        # GPX: eigene Strecke und echtes Profil für einen Pass
+        page.click('.tabbar-btn[data-go="climbs"]')
+        page.set_input_files('#gpxNewInput', files=[{'name': 'hausberg.gpx', 'mimeType': 'application/gpx+xml', 'buffer': make_gpx('Hausberg').encode()}])
+        page.wait_for_timeout(500)
+        check('Eigene GPX-Strecke hinzugefügt', 'hinzugefügt' in page.inner_text('#gpxMsg') and page.locator('.cl-card', has_text='Hausberg').count() == 1)
+        with page.expect_file_chooser() as fc:
+            page.locator('.cl-card', has_text='Brünigpass').locator('.js-gpx').click()
+        fc.value.set_files(files=[{'name': 'bruenig.gpx', 'mimeType': 'application/gpx+xml', 'buffer': make_gpx('Brünig echt', n=300).encode()}])
+        page.wait_for_timeout(500)
+        check('Echtes Profil beim Brünig', 'Echtes Profil' in page.locator('.cl-card', has_text='Brünigpass').inner_text())
+        page.screenshot(path=str(SHOTS / '19_gpx.png'), full_page=False)
+        page.locator('.cl-card', has_text='Hausberg').locator('.js-ride').click()
+        page.wait_for_timeout(3000)
+        check('Karte der GPX-Strecke sichtbar', page.is_visible('#climbMap'))
+        page.screenshot(path=str(SHOTS / '20_gpx_fahrt.png'), full_page=True)
+        page.click('#clEndBtn'); page.click('#clEndBtn')
+        page.wait_for_timeout(800)
+        if page.is_visible('#summary'):
+            page.click('#sumCloseBtn')
 
         # Querformat
         page.set_viewport_size({'width': 852, 'height': 393})

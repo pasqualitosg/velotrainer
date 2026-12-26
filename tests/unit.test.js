@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const f = require('../beta/ftms.js');
 const w = require('../beta/workouts.js');
 const g = require('../beta/game.js');
+const c = require('../beta/climbs.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -150,6 +151,66 @@ test('Fahrt auswerten: Abzeichen und Bonus', () => {
   const again = g.evaluateRide(r.profile, ride, { mass: 90, now: new Date(2026, 11, 27) });
   assert.equal(again.newBadges.length, 0);
   assert.equal(again.profile.rides, 2);
+});
+
+// --- Pässe --------------------------------------------------------------------------
+test('Mindestens 10 Pässe mit allen Eckdaten', () => {
+  assert.ok(c.CLIMB_DATA.length >= 10);
+  for (const d of c.CLIMB_DATA) {
+    assert.ok(d.lengthKm > 0 && d.gain > 0 && d.max >= d.avg, d.id);
+    near(d.summitAlt - d.startAlt, d.gain, 40);
+  }
+  const levels = new Set(c.CLIMB_DATA.map(c.difficultyLevel));
+  assert.ok(levels.size >= 4, 'verschiedene Schwierigkeiten');
+});
+test('Angenähertes Profil trifft Länge und Höhenmeter', () => {
+  for (const d of c.CLIMB_DATA) {
+    const x = c.climbWithProfile(d);
+    near(x.profile.length, d.lengthKm * 1000, 1);
+    assert.ok(Math.abs(x.stats.gain - d.gain) <= d.gain * 0.02, `${d.id}: ${x.stats.gain} statt ${d.gain}`);
+    assert.ok(x.stats.max <= d.max + 0.01, `${d.id} max`);
+  }
+});
+test('Höhe und Steigung an einer Position', () => {
+  const k = c.climbWithProfile(c.CLIMB_DATA.find((x) => x.id === 'klausen-linthal'));
+  near(c.altAt(k.profile, 0), 662, 0.01);
+  near(c.altAt(k.profile, k.profile.length), 1948, 1);
+  assert.ok(c.gradeAt(k.profile, 11000) < 3, 'Urnerboden ist flach');
+  assert.ok(c.gradeAt(k.profile, 16000) > 6, 'Wand unter dem Clariden ist steil');
+});
+test('Kopfsteinpflaster an der Tremola', () => {
+  const t = c.CLIMB_DATA.find((x) => x.id === 'gotthard-airolo');
+  assert.ok(!c.isCobbled(t, 3000)); assert.ok(c.isCobbled(t, 8000));
+});
+test('GPX: Profil aus echten Höhen', () => {
+  let pts = '';
+  for (let i = 0; i <= 200; i++) {
+    const lat = 46.9 + i * 0.0002;            // ca. 22 m pro Schritt → 4.4 km
+    const ele = 600 + i * 22 * 0.07;         // 7 %
+    pts += `<trkpt lat="${lat.toFixed(6)}" lon="9.0"><ele>${ele.toFixed(1)}</ele></trkpt>`;
+  }
+  const xml = `<?xml version="1.0"?><gpx version="1.1"><trk><name>Test-Anstieg</name><trkseg>${pts}</trkseg></trk></gpx>`;
+  const t = c.parseGpx(xml);
+  assert.equal(t.name, 'Test-Anstieg');
+  const { profile, route } = c.profileFromTrack(t.pts);
+  const st = c.profileStats(profile);
+  assert.ok(Math.abs(st.lengthKm - 4.4) < 0.15, `Länge ${st.lengthKm}`);
+  assert.ok(Math.abs(st.avg - 7) < 0.3, `Ø ${st.avg}`);
+  assert.ok(route.length > 10);
+});
+test('GPX ohne Höhen wird abgelehnt', () => {
+  assert.throws(() => c.parseGpx('<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.1" lon="2"/></trkseg></trk></gpx>'), /keine Höhendaten/);
+  assert.throws(() => c.parseGpx('<html/>'), /keine GPX/);
+});
+test('Pass bezwungen: Bestzeit und Abzeichen', () => {
+  const ride = { seconds: 4000, kJ: 800, km: 22, maxPower: 300, steepSeconds: 900, cadence95Seconds: 0, startHour: 9,
+    climb: { id: 'klausen-linthal', name: 'Klausenpass', completed: true, seconds: 3900 } };
+  const r1 = g.evaluateRide(g.newProfile(), ride, { mass: 90 });
+  assert.ok(r1.newBadges.some((b) => b.id === 'erster-pass'));
+  assert.ok(r1.newBadges.some((b) => b.id === 'bergziege'));
+  assert.equal(r1.profile.climbs['klausen-linthal'].best, 3900);
+  const r2 = g.evaluateRide(r1.profile, { ...ride, climb: { ...ride.climb, seconds: 3700 } }, { mass: 90 });
+  assert.ok(r2.climbResult.newBest); assert.equal(r2.profile.climbs['klausen-linthal'].best, 3700);
 });
 
 console.log(`${passed} Tests bestanden${process.exitCode ? ', es gibt Fehler' : ''}.`);

@@ -1,9 +1,9 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 
-// Benötigt: ftms.js, workouts.js, game.js (vorher geladen)
+// Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js (vorher geladen)
 
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
@@ -14,7 +14,10 @@ if (typeof document !== 'undefined') {
   // =========================================================================
   // Speicher (nur auf diesem Gerät)
   // =========================================================================
-  const STORE = { settings: 'vt.settings', profile: 'vt.profile', workouts: 'vt.workouts', best: 'vt.best' };
+  const STORE = {
+    settings: 'vt.settings', profile: 'vt.profile', workouts: 'vt.workouts', best: 'vt.best',
+    climbReal: 'vt.climbreal', customClimbs: 'vt.customclimbs',
+  };
   const DEFAULT_SETTINGS = {
     ftp: DEFAULT_FTP, mass: 90, trainerMass: DEFAULT_TRAINER_MASS, difficulty: 100, weekGoal: 120,
     autoPause: true, wakeLock: true, crr: DEFAULT_CRR, cw: DEFAULT_CW, calibratedAt: null, ftpSetAt: null,
@@ -34,6 +37,8 @@ if (typeof document !== 'undefined') {
   let profile = { ...newProfile(), ...load(STORE.profile, {}) };
   let customWorkouts = load(STORE.workouts, []);
   const bestStars = load(STORE.best, {});
+  const climbReal = load(STORE.climbReal, {});       // echte Profile aus GPX je Pass
+  let customClimbs = load(STORE.customClimbs, []);  // eigene Strecken aus GPX
 
   // =========================================================================
   // UI-Elemente
@@ -320,14 +325,16 @@ if (typeof document !== 'undefined') {
   });
 
   let lastSentGrade = null;
-  const sendGrade = latestSender(async (g) => {
+  // Steigung senden; baseCrr (z. B. Kopfsteinpflaster) optional
+  const sendSim = latestSender(async ({ grade: g, baseCrr }) => {
     const eff = effectiveGrade(g, { difficulty: settings.difficulty, totalMass: settings.mass, trainerMass: settings.trainerMass });
-    const crr = settings.crr * weightFactor(settings.mass, settings.trainerMass);
-    const key = `${eff}|${crr}|${settings.cw}`;
+    const crr = (baseCrr || settings.crr) * weightFactor(settings.mass, settings.trainerMass);
+    const key = `${eff}|${crr.toFixed(5)}|${settings.cw}`;
     if (key === lastSentGrade) return;
     const r = await cpSend(buildSimulation({ grade: eff, crr, cw: settings.cw }), `Steigung ${fmt1(g)} % → gesendet ${eff.toFixed(2)} %`);
     if (r && r.ok) lastSentGrade = key;
   });
+  const sendGrade = (g) => sendSim({ grade: g });
 
   // =========================================================================
   // Modi: ERG, Steigung, Widerstand aus
@@ -375,7 +382,7 @@ if (typeof document !== 'undefined') {
     if (was === 'erg' || was === 'workout') {
       lastSentWatt = null;
       await cpSend(buildSetTargetPower(ergLimits(powerRange).min), 'Minimum');
-    } else if (was === 'sim') {
+    } else if (was === 'sim' || was === 'climb') {
       lastSentGrade = null;
       await cpSend(buildSimulation({ grade: 0 }), 'flach');
     }
@@ -435,12 +442,15 @@ if (typeof document !== 'undefined') {
     ui.stopBtns.forEach((b) => { b.disabled = !ctl; });
     // Workout-Ansicht statt Modus-Wahl
     const inWorkout = Boolean(wo);
-    ui.modePicker.hidden = inWorkout;
-    ui.panelErg.hidden = inWorkout || uiMode !== 'erg';
-    ui.panelSim.hidden = inWorkout || uiMode !== 'sim';
+    const inClimb = Boolean(cl);
+    ui.modePicker.hidden = inWorkout || inClimb;
+    ui.panelErg.hidden = inWorkout || inClimb || uiMode !== 'erg';
+    ui.panelSim.hidden = inWorkout || inClimb || uiMode !== 'sim';
     ui.panelWorkout.hidden = !inWorkout;
+    $('panel-climb').hidden = !inClimb;
+    $('clPauseBtn').textContent = cl && mode !== 'climb' ? 'Widerstand an' : 'Widerstand aus';
     $$('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === uiMode));
-    $('calibBtn').disabled = !ctl || mode === 'calib' || Boolean(wo);
+    $('calibBtn').disabled = !ctl || mode === 'calib' || Boolean(wo) || Boolean(cl);
   }
 
   // =========================================================================
@@ -479,10 +489,11 @@ if (typeof document !== 'undefined') {
       ride.km += (live.speed * dt) / 3600;
       ride.powerSum += live.power * dt;
       ride.maxPower = Math.max(ride.maxPower, live.power);
-      if (mode === 'sim' && grade >= 6) ride.steepSeconds += dt;
+      if ((mode === 'sim' && grade >= 6) || (cl && cl.grade >= 6)) ride.steepSeconds += dt;
       if (live.cadence >= 95) ride.cadence95Seconds += dt;
     }
     if (wo) workoutTick(dt, now);
+    if (cl) climbTick(dt, now);
     renderRide();
   }
 
@@ -562,7 +573,7 @@ if (typeof document !== 'undefined') {
     $('streakNo').textContent = String(weekStreak(profile.weeks, settings.weekGoal));
     // Stufenwechsel während der Fahrt feiern
     if (renderClimb.lastLevel && info.level > renderClimb.lastLevel) {
-      toast(`Passhöhe erreicht! Weiter zum ${info.pass.name}.`);
+      toast(`Stufe ${info.level} erreicht! Nächstes Ziel der Passjagd: ${info.pass.name}.`);
       buzz([80, 60, 80]);
       const el = document.querySelector('.climb');
       el.classList.remove('is-levelup'); void el.offsetWidth; el.classList.add('is-levelup');
@@ -582,6 +593,7 @@ if (typeof document !== 'undefined') {
     if (!workout) return;
     if (!canControl()) { toast('Verbinde zuerst den Trainer oder starte die Demo.'); return; }
     if (wo) { toast('Es läuft schon ein Workout.'); return; }
+    if (cl) { toast('Beende zuerst die Pass-Fahrt.'); return; }
     wo = {
       workout, t: 0, paused: false, autoPaused: false, intensity: 100, samples: [], powers: [],
       segIndex: -1, cueUntil: 0, shownCues: new Set(), ergReady: false, inFree: false,
@@ -833,6 +845,7 @@ if (typeof document !== 'undefined') {
   // =========================================================================
   function finishRide() {
     if (wo) finishWorkout(false);
+    if (cl) finishClimb(false);
     if (!ride) return;
     const r = ride;
     ride = null;
@@ -846,7 +859,7 @@ if (typeof document !== 'undefined') {
     const rideData = {
       seconds: r.seconds, kJ: r.kJ, km: r.km, maxPower: r.maxPower, steepSeconds: r.steepSeconds,
       cadence95Seconds: r.cadence95Seconds, startHour: r.startHour,
-      avgPower: r.seconds ? r.powerSum / r.seconds : 0, workout: r.workout,
+      avgPower: r.seconds ? r.powerSum / r.seconds : 0, workout: r.workout, climb: r.climb || null,
     };
     const res = evaluateRide(profile, rideData, { mass: settings.mass, weekGoalMin: settings.weekGoal });
     profile = res.profile;
@@ -885,9 +898,20 @@ if (typeof document !== 'undefined') {
         $('takeFtpBtn').textContent = 'Übernommen ✓'; $('takeFtpBtn').disabled = true;
       });
     } else ftpBox.hidden = true;
+    const climbBox = $('sumClimb');
+    if (r.climb) {
+      const c = r.climb;
+      climbBox.hidden = false;
+      const cr = res.climbResult;
+      climbBox.innerHTML = c.completed
+        ? `${escapeHtml(c.name)}${c.from && c.from !== 'Start' ? ` ab ${escapeHtml(c.from)}` : ''}<b>${formatDuration(c.seconds)}</b>` +
+          (cr && cr.prevBest !== null ? (cr.newBest ? `Neue Bestzeit! Vorher ${formatDuration(cr.prevBest)}.` : `Bestzeit ${formatDuration(cr.prevBest)}.`) : 'Deine erste Zeit an diesem Pass.')
+        : `${escapeHtml(c.name)}: ${fmt1(c.distance / 1000)} von ${fmt1(c.length / 1000)} km gefahren.`;
+      if (c.completed) $('sumTitle').textContent = `${c.name} bezwungen`;
+    } else climbBox.hidden = true;
     $('sumBadges').innerHTML = res.newBadges.map((b) => badgeHtml(b)).join('');
     $('summary').hidden = false;
-    const celebrate = res.levelUp || res.newBadges.length > 0 || (w && w.completed);
+    const celebrate = res.levelUp || res.newBadges.length > 0 || (w && w.completed) || (r.climb && r.climb.completed);
     if (celebrate) { confetti(); buzz([100, 50, 100, 50, 200]); }
   }
 
@@ -921,6 +945,284 @@ if (typeof document !== 'undefined') {
       if (t - t0 < 2600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
     };
     requestAnimationFrame(frame);
+  }
+
+
+  // =========================================================================
+  // Pass-Fahrten
+  // =========================================================================
+  let cl = null;   // laufende Pass-Fahrt
+
+  function allClimbData() { return [...CLIMB_DATA, ...customClimbs]; }
+  function climbById(id) {
+    const data = allClimbData().find((c) => c.id === id);
+    return data ? climbWithProfile(data, climbReal[id]) : null;
+  }
+
+  const GRADE_COLORS = [[3, '#2fbf71'], [6, '#f2c200'], [9, '#ff8a3d'], [12, '#e5484d'], [99, '#9b2d6f']];
+  function gradeColor(g) { for (const [lim, c] of GRADE_COLORS) if (g < lim) return c; return '#9b2d6f'; }
+
+  // Geschätzte Fahrzeit bei 75 % der FTP
+  function estimateClimbTime(c) {
+    const p = settings.ftp * 0.75;
+    let t = 0;
+    c.profile.grades.forEach((g) => { t += PROFILE_STEP_M / Math.max(1, speedForPower(p, g, settings.mass, settings.crr, settings.cw)); });
+    return t;
+  }
+
+  function drawProfileChart(canvas, c, pos) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 300;
+    const h = canvas.clientHeight || 58;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pts = c.profile.pts;
+    const minA = Math.min(...pts.map((q) => q.alt));
+    const maxA = Math.max(...pts.map((q) => q.alt));
+    const len = c.profile.length;
+    const X = (d) => (d / len) * w;
+    const Y = (a) => h - 4 - ((a - minA) / Math.max(1, maxA - minA)) * (h - 12);
+    for (let i = 0; i < pts.length - 1; i++) {
+      ctx.fillStyle = gradeColor(c.profile.grades[i]);
+      ctx.beginPath();
+      ctx.moveTo(X(pts[i].d), h); ctx.lineTo(X(pts[i].d), Y(pts[i].alt));
+      ctx.lineTo(X(pts[i + 1].d) + 0.5, Y(pts[i + 1].alt)); ctx.lineTo(X(pts[i + 1].d) + 0.5, h);
+      ctx.fill();
+    }
+    if (pos !== undefined) {
+      ctx.fillStyle = 'rgba(15,28,38,0.55)';
+      ctx.fillRect(0, 0, X(pos), h);
+      ctx.fillStyle = '#eef3f5';
+      ctx.beginPath(); ctx.arc(X(pos), Y(altAt(c.profile, pos)), 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function renderClimbList() {
+    const list = $('climbList');
+    list.innerHTML = '';
+    const items = allClimbData().map((d) => climbById(d.id)).sort((a, b) => difficultyLevel(a) - difficultyLevel(b) || a.gain - b.gain);
+    for (const c of items) {
+      const lvl = difficultyLevel(c);
+      const best = profile.climbs && profile.climbs[c.id];
+      const f = c.real ? c.stats : c;   // mit GPX: echte Werte anzeigen
+      const card = document.createElement('article');
+      card.className = 'cl-card';
+      card.innerHTML = `
+        <div class="cl-card-top"><div><h4></h4><div class="cl-card-from"></div></div><span class="cl-level cl-level-${lvl}">${DIFFICULTY[lvl]}</span></div>
+        <div class="cl-facts">
+          <div><b>${fmt1(f.lengthKm)}</b><span>km</span></div><div><b>${fmtInt(f.gain)}</b><span>Hm</span></div>
+          <div><b>${fmt1(f.avg)}</b><span>Ø %</span></div><div><b>${fmt1(f.max)}</b><span>max. %</span></div>
+        </div>
+        <p></p>
+        <canvas height="58"></canvas>
+        <div class="cl-source${c.real ? ' is-real' : ''}">${c.real ? 'Echtes Profil aus deiner GPX-Datei' : 'Verlauf angenähert. Lade eine GPX-Datei für das exakte Profil.'}</div>
+        <div class="cl-card-actions">
+          <button type="button" class="btn btn-primary btn-small js-ride">Fahren</button>
+          <button type="button" class="btn btn-quiet btn-small js-gpx">${c.real ? 'GPX ersetzen' : 'GPX laden'}</button>
+          ${c.custom ? '<button type="button" class="btn btn-quiet btn-small js-del">Löschen</button>' : ''}
+          <span class="cl-best">${best ? `Bestzeit ${formatDuration(best.best)}` : `ca. ${formatDuration(estimateClimbTime(c))}`}</span>
+        </div>`;
+      card.querySelector('h4').textContent = c.name;
+      card.querySelector('.cl-card-from').textContent = (c.custom ? 'Eigene Strecke' : `ab ${c.from}`) +
+        `, ${f.startAlt} → ${f.summitAlt} m` + (c.region ? `, ${c.region}` : '');
+      card.querySelector('p').textContent = c.text || '';
+      card.querySelector('.js-ride').addEventListener('click', () => startClimb(c.id));
+      card.querySelector('.js-gpx').addEventListener('click', () => {
+        const inp = $('gpxClimbInput'); inp.dataset.climb = c.id; inp.click();
+      });
+      const del = card.querySelector('.js-del');
+      if (del) del.addEventListener('click', () => confirmTap(del, 'Wirklich?', () => {
+        customClimbs = customClimbs.filter((x) => x.id !== c.id); delete climbReal[c.id];
+        save(STORE.customClimbs, customClimbs); save(STORE.climbReal, climbReal); renderClimbList();
+      }));
+      list.appendChild(card);
+      requestAnimationFrame(() => drawProfileChart(card.querySelector('canvas'), c));
+    }
+  }
+
+  async function importGpx(file, climbId) {
+    const box = $('gpxMsg');
+    box.hidden = false;
+    try {
+      const track = parseGpx(await file.text());
+      const { profile: prof, route } = profileFromTrack(track.pts);
+      const st = profileStats(prof);
+      const real = { grades: prof.grades, startAlt: prof.pts[0].alt, lastStep: prof.length - (prof.grades.length - 1) * PROFILE_STEP_M, route };
+      if (climbId) {
+        const base = allClimbData().find((c) => c.id === climbId);
+        const diff = Math.abs(st.lengthKm - base.lengthKm) / base.lengthKm;
+        climbReal[climbId] = real;
+        box.className = `notice ${diff > 0.3 ? 'notice-warn' : 'notice-ok'}`;
+        box.textContent = `${base.name}: echtes Profil geladen (${fmt1(st.lengthKm)} km, ${fmtInt(st.gain)} Hm, max. ${fmt1(st.max)} %).` +
+          (diff > 0.3 ? ` Achtung: Die Strecke ist deutlich ${st.lengthKm > base.lengthKm ? 'länger' : 'kürzer'} als der Pass (${fmt1(base.lengthKm)} km). Stimmen Start und Ziel?` : '');
+      } else {
+        const name = track.name || file.name.replace(/\.gpx$/i, '');
+        const id = 'gpx-' + Date.now().toString(36);
+        customClimbs.push({
+          id, name, from: 'Start', custom: true, startAlt: st.startAlt, summitAlt: st.summitAlt, lengthKm: st.lengthKm,
+          gain: st.gain, avg: st.avg, max: st.max, hairpins: 6, text: 'Aus deiner GPX-Datei.', sections: [[st.lengthKm, st.avg]], landmarks: [],
+        });
+        climbReal[id] = real;
+        save(STORE.customClimbs, customClimbs);
+        box.className = 'notice notice-ok';
+        box.textContent = `«${name}» hinzugefügt: ${fmt1(st.lengthKm)} km, ${fmtInt(st.gain)} Hm.`;
+      }
+      save(STORE.climbReal, climbReal);
+      renderClimbList();
+    } catch (err) {
+      box.className = 'notice notice-warn';
+      box.textContent = err.message;
+    }
+  }
+
+  function startClimb(id) {
+    if (!canControl()) { toast('Verbinde zuerst den Trainer oder starte die Demo.'); return; }
+    if (wo) { toast('Beende zuerst das Workout.'); return; }
+    if (cl) { toast('Es läuft schon eine Pass-Fahrt.'); return; }
+    const climb = climbById(id);
+    if (!climb) return;
+    if (mode) stopResistance(true);
+    cl = {
+      climb, dist: 0, t: 0, v: 0, grade: climb.profile.grades[0], lastTick: performance.now(),
+      view: createRideView($('climbCanvas'), climb), raf: null, msgUntil: 0, lastKm: 0, frameT: performance.now(),
+    };
+    if (!ride) { ride = newRide(); log('Fahrt gestartet (Pass).'); }
+    log(`Pass-Fahrt gestartet: ${climb.name} ab ${climb.from} (${climb.real ? 'echtes Profil' : 'angenähertes Profil'}).`);
+    document.body.classList.add('in-climb');
+    showTab('ride');
+    renderControls();
+    $('clName').textContent = climb.custom ? climb.name : `${climb.name} ab ${climb.from}`;
+    $('climbMap').hidden = !climb.route;
+    climbMessage(`Los geht's${climb.custom ? '' : ` in ${climb.from}`}! ${fmt1(climb.stats.lengthKm)} km, ${fmtInt(climb.stats.gain)} Hm`, 5000);
+    keepAwake();
+    (async () => {
+      if (await startResistance()) { mode = 'climb'; lastSentGrade = null; sendClimbGrade(); renderControls(); }
+    })();
+    requestAnimationFrame(() => { cl.view.resize(); drawClimbProfile(); drawClimbMap(); });
+    cl.raf = requestAnimationFrame(climbFrame);
+  }
+
+  function climbCrr() { return isCobbled(cl.climb, cl.dist) ? COBBLE_CRR : settings.crr; }
+
+  function sendClimbGrade() {
+    if (!cl || mode !== 'climb') return;
+    sendSim({ grade: Math.round(cl.grade * 10) / 10, baseCrr: climbCrr() });
+  }
+
+  function climbMessage(text, ms = 4000) {
+    if (!cl) return;
+    const el = $('clMsg');
+    el.textContent = text; el.hidden = false;
+    cl.msgUntil = performance.now() + ms;
+  }
+
+  function climbTick(dt, now) {
+    const prof = cl.climb.profile;
+    // Steigung geglättet über ±15 m, damit der Trainer keine harten Sprünge macht
+    cl.grade = gradeAhead(prof, Math.max(0, cl.dist - 15), 30);
+    const crr = climbCrr();
+    const target = live.power > 0 ? speedForPower(live.power, cl.grade, settings.mass, crr, settings.cw) : 0;
+    // Trägheit: Tempo folgt der Leistung weich, ohne Treten rollt man bergauf schnell aus
+    cl.v += (target - cl.v) * Math.min(1, dt * (target > cl.v ? 0.8 : 1.5));
+    if (cl.v < 0.05) cl.v = 0;
+    cl.dist = Math.min(prof.length, cl.dist + cl.v * dt);
+    if (cl.v > 0.2) cl.t += dt;
+    cl.lastTick = now;
+    sendClimbGrade();
+    // Meldungen: Kilometer, Wegmarken, Steigungswechsel
+    const km = Math.floor(cl.dist / 1000);
+    if (km > cl.lastKm) {
+      cl.lastKm = km;
+      const togo = (prof.length - cl.dist) / 1000;
+      if (togo > 0.3) climbMessage(`Kilometer ${km}: noch ${fmt1(togo)} km, ${fmtInt(altAt(prof, prof.length) - altAt(prof, cl.dist))} Hm`);
+      buzz(40);
+    }
+    for (const lm of cl.climb.landmarks || []) {
+      if (!lm.shown && lm.km > 0 && cl.dist >= lm.km * 1000) { lm.shown = true; climbMessage(lm.name, 3500); }
+    }
+    if (now > cl.msgUntil) $('clMsg').hidden = true;
+    renderClimbHud();
+    if (cl.dist >= prof.length) finishClimb(true);
+  }
+
+  function renderClimbHud() {
+    if (!cl) return;
+    const prof = cl.climb.profile;
+    $('clGrade').textContent = fmt1(cl.grade);
+    $('clGrade').parentElement.style.color = gradeColor(cl.grade);
+    $('clKm').textContent = fmt1(Math.max(0, prof.length - cl.dist) / 1000);
+    $('clHm').textContent = fmtInt(Math.max(0, altAt(prof, prof.length) - altAt(prof, cl.dist)));
+    $('clTime').textContent = formatDuration(cl.t);
+    $('clAlt').textContent = fmtInt(altAt(prof, cl.dist));
+    $('clSpeed').textContent = fmt1(cl.v * 3.6);
+    $('clNext').textContent = fmt1(gradeAhead(prof, cl.dist, 500));
+    drawClimbProfile();
+    drawClimbMap();
+  }
+
+  function drawClimbProfile() { if (cl) drawProfileChart($('climbProfile'), cl.climb, cl.dist); }
+
+  function drawClimbMap() {
+    if (!cl || !cl.climb.route) return;
+    const canvas = $('climbMap');
+    const route = cl.climb.route;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 300;
+    const h = canvas.clientHeight || 140;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const lat0 = route[0][0] * Math.PI / 180;
+    const xs = route.map((p) => p[1] * Math.cos(lat0));
+    const ys = route.map((p) => p[0]);
+    const minX = Math.min(...xs); const maxX = Math.max(...xs);
+    const minY = Math.min(...ys); const maxY = Math.max(...ys);
+    const k = Math.min((w - 20) / Math.max(1e-6, maxX - minX), (h - 20) / Math.max(1e-6, maxY - minY));
+    const px = (i) => 10 + (xs[i] - minX) * k + ((w - 20) - (maxX - minX) * k) / 2;
+    const py = (i) => h - 10 - (ys[i] - minY) * k - ((h - 20) - (maxY - minY) * k) / 2;
+    ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(238,243,245,0.35)';
+    ctx.beginPath(); route.forEach((_, i) => (i ? ctx.lineTo(px(i), py(i)) : ctx.moveTo(px(i), py(i)))); ctx.stroke();
+    const frac = cl.dist / cl.climb.profile.length;
+    const upto = Math.max(1, Math.round(frac * (route.length - 1)));
+    ctx.strokeStyle = '#f2c200';
+    ctx.beginPath(); for (let i = 0; i <= upto; i++) (i ? ctx.lineTo(px(i), py(i)) : ctx.moveTo(px(i), py(i))); ctx.stroke();
+    ctx.fillStyle = '#eef3f5'; ctx.beginPath(); ctx.arc(px(upto), py(upto), 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e5484d'; const last = route.length - 1; ctx.fillRect(px(last) - 4, py(last) - 4, 8, 8);
+  }
+
+  function climbFrame(now) {
+    if (!cl) return;
+    const ahead = Math.min(1.2, (now - cl.lastTick) / 1000);
+    const d = Math.min(cl.climb.profile.length, cl.dist + cl.v * ahead);
+    const dt = Math.min(0.1, (now - cl.frameT) / 1000);
+    cl.frameT = now;
+    if (!$('panel-climb').hidden && document.visibilityState === 'visible') cl.view.render(d, cl.v * 3.6, live.cadence, dt);
+    cl.raf = requestAnimationFrame(climbFrame);
+  }
+
+  async function toggleClimbResistance() {
+    if (!cl) return;
+    if (mode === 'climb') await stopResistance();
+    else if (await startResistance()) { mode = 'climb'; lastSentGrade = null; sendClimbGrade(); }
+    renderControls();
+  }
+
+  function finishClimb(completed) {
+    if (!cl) return;
+    const c = cl.climb;
+    const result = { id: c.id, name: c.name, from: c.from, completed, seconds: cl.t, distance: cl.dist, length: c.profile.length };
+    if (ride) ride.climb = result;
+    log(`Pass-Fahrt ${completed ? 'geschafft' : 'beendet'}: ${c.name}, ${formatDuration(cl.t)}, ${fmt1(cl.dist / 1000)} km.`);
+    cancelAnimationFrame(cl.raf);
+    for (const lm of c.landmarks || []) delete lm.shown;
+    cl = null;
+    document.body.classList.remove('in-climb');
+    $('clMsg').hidden = true;
+    if (mode === 'climb') stopResistance(true); else mode = mode === 'climb' ? null : mode;
+    renderControls();
+    if (completed) { buzz([100, 60, 100, 60, 300]); finishRide(); }
   }
 
   // =========================================================================
@@ -1020,6 +1322,7 @@ if (typeof document !== 'undefined') {
     bikeDataChar = statusChar = cpChar = null;
     const wasUser = userDisconnect;
     userDisconnect = false;
+    if (!wasUser && cl) toast('Verbindung zum Trainer verloren. Verbinde neu, dann geht die Pass-Fahrt weiter.', 6000);
     if (!wasUser && wo) {
       // Verbindung weg mitten im Workout: pausieren, Fahrt nicht verlieren
       pauseWorkout(true);
@@ -1068,6 +1371,9 @@ if (typeof document !== 'undefined') {
       setStatus(device.name ? device.name.replace(/^Tacx\s*/i, '') : 'Verbunden', 'connected');
       setButtons(); renderControls();
       if (cpChar) await ensureControl(); else log('Ohne Control Point ist keine Widerstandssteuerung möglich.');
+      if (cl) {
+        if (await startResistance()) { mode = 'climb'; lastSentGrade = null; renderControls(); toast('Wieder verbunden. Weiter geht es bergauf.'); }
+      }
       // Pausiertes Workout nach Wiederverbindung wieder steuern
       if (wo) {
         if (await startResistance()) { wo.ergReady = true; mode = 'workout'; lastSentWatt = null; renderControls(); toast('Wieder verbunden. Tippe auf «Weiter».'); }
@@ -1179,6 +1485,7 @@ if (typeof document !== 'undefined') {
     demo.timer = setInterval(demoTick, 500);
     ensureControl();
     if (wo) startResistance().then((ok) => { if (ok && wo) { wo.ergReady = true; mode = 'workout'; renderControls(); } });
+    if (cl) startResistance().then((ok) => { if (ok && cl) { mode = 'climb'; lastSentGrade = null; renderControls(); } });
   }
   function demoStop() {
     clearInterval(demo.timer);
@@ -1199,6 +1506,8 @@ if (typeof document !== 'undefined') {
     $$('.tab').forEach((t) => { t.hidden = t.dataset.tab !== name; });
     $$('.tabbar-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.go === name));
     if (name === 'workouts') renderWorkoutList();
+    if (name === 'climbs') renderClimbList();
+    if (name === 'ride' && cl) requestAnimationFrame(() => { cl.view.resize(); drawClimbProfile(); });
     if (name === 'progress') renderProgress();
     if (name === 'ride' && wo) renderWorkout();
     window.scrollTo(0, 0);
@@ -1281,6 +1590,12 @@ if (typeof document !== 'undefined') {
       : `${Math.round(mins)} von ${settings.weekGoal} Minuten diese Woche. Noch ${Math.ceil(settings.weekGoal - mins)} Minuten für deine Serie (${streak} ${streak === 1 ? 'Woche' : 'Wochen'}).`;
 
     $('badgeGrid').innerHTML = BADGES.map((b) => badgeHtml(b, !profile.badges[b.id])).join('');
+    const done = Object.entries(profile.climbs || {});
+    $('conqueredList').innerHTML = done.length
+      ? done.sort((a, b) => (b[1].last || '').localeCompare(a[1].last || '')).map(([, v]) =>
+        `<li><div class="h-top"><span>${escapeHtml(v.name)}</span><span class="h-hm">${formatDuration(v.best)}</span></div>` +
+        `<div class="h-meta">${v.count}× gefahren, zuletzt am ${new Date(v.last).toLocaleDateString('de-CH')}</div></li>`).join('')
+      : '<li>Noch kein Pass bezwungen. Unter «Pässe» findest du 13 Anstiege von leicht bis sehr schwer.</li>';
 
     const info = levelInfo(profile.totalHm);
     $('passList').innerHTML = PASSES.map((p, i) => {
@@ -1449,12 +1764,16 @@ if (typeof document !== 'undefined') {
   $('zwoInput').addEventListener('change', (e) => { if (e.target.files.length) importZwo(Array.from(e.target.files)); e.target.value = ''; });
   $('startRampLink').addEventListener('click', (e) => { e.preventDefault(); showTab('workouts'); startWorkout('ftp-rampentest'); });
   $('calibBtn').addEventListener('click', startCalibration);
+  $('clEndBtn').addEventListener('click', (e) => confirmTap(e.target, 'Wirklich beenden?', () => { finishClimb(false); finishRide(); }));
+  $('clPauseBtn').addEventListener('click', toggleClimbResistance);
+  $('gpxNewInput').addEventListener('change', (e) => { if (e.target.files[0]) importGpx(e.target.files[0], null); e.target.value = ''; });
+  $('gpxClimbInput').addEventListener('change', (e) => { if (e.target.files[0]) importGpx(e.target.files[0], e.target.dataset.climb); e.target.value = ''; });
   ui.clearLogBtn.addEventListener('click', clearLog);
   ui.copyLogBtn.addEventListener('click', copyLog);
   ui.shareLogBtn.addEventListener('click', shareLog);
   document.querySelector('.debug').addEventListener('toggle', renderLog);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (ride || mode)) keepAwake(); });
-  window.addEventListener('resize', () => { if (wo) renderWorkout(); });
+  window.addEventListener('resize', () => { if (wo) renderWorkout(); if (cl) { cl.view.resize(); drawClimbProfile(); drawClimbMap(); } });
   window.addEventListener('beforeunload', () => {
     if (device && device.gatt.connected) { userDisconnect = true; device.gatt.disconnect(); }
   });
@@ -1462,9 +1781,11 @@ if (typeof document !== 'undefined') {
 
   // Nur für automatische Tests: Zeit im Demo-Modus vorspulen, Pausieren simulieren
   window.__vt = {
-    get state() { return { session, mode, targetWatt, grade, wo: wo && { t: wo.t, paused: wo.paused, id: wo.workout.id }, ride, profile, settings }; },
+    get state() { return { session, mode, targetWatt, grade, wo: wo && { t: wo.t, paused: wo.paused, id: wo.workout.id }, ride, profile, settings, climbReal }; },
     fastForward(seconds) { if (wo) wo.t += seconds; },
     setRest(v) { demo.rest = v; },
+    climbJump(m) { if (cl) cl.dist = Math.min(cl.climb.profile.length, cl.dist + m); },
+    get climb() { return cl && { id: cl.climb.id, dist: cl.dist, grade: cl.grade, length: cl.climb.profile.length }; },
     addRideSeconds(s, watts = 200) { if (!ride) ride = newRide(); ride.seconds += s; ride.kJ += (watts * s) / 1000; ride.powerSum += watts * s; ride.km += s * 0.009; },
   };
 }

@@ -65,7 +65,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6** (Root), **7** (Beta).
+- Aktuelle Version: **6** (Root), **8** (Beta).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -90,25 +90,29 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - `ftms.js` – FTMS-Protokoll: Parser, Befehle (Set Target Power 0x05, Simulation 0x11, Spin Down 0x13), Gewichtskorrektur, Physik. Reine Funktionen.
 - `workouts.js` – Zonen (Coggan Z1–Z7), Workout-Format, Bibliothek, .zwo-Import (eigener kleiner XML-Leser), Rampentest, Treffgenauigkeit/Sterne, TSS.
 - `game.js` – «Passjagd»: Höhenmeter (= Arbeit / (Masse · g)), Stufen = Schweizer Pässe nach Höhe, Wochenserie (ISO-Wochen, Wochenziel in Minuten), Abzeichen.
-- `app.js` – UI, Bluetooth, Modi, Workout-Player, Fahrt-Aufzeichnung, Demo, Speicher. Alle drei Dateien oben werden vorher als normale `<script>` geladen (globale Funktionen) → **keine doppelten Namen** auf oberster Ebene.
+- `climbs.js` – Pass-Fahrten: 13 Schweizer Pässe (Eckdaten aus cols-cyclisme.com u. a.), angenähertes Profil aus Abschnitten (100-m-Raster, exakt auf die Höhenmeter skaliert), FIETS-Schwierigkeit 1–5, GPX-Import (echte Höhen, geglättet) inkl. vereinfachter Strecke für die Karte.
+- `landscape.js` – Fahrtansicht: Pseudo-3D-Strasse (Canvas 2D), folgt dem Höhenprofil (Höhen ×3.2 überhöht), Kehren in steilen Abschnitten, Bäume/Fels/Kühe/Chalets nach Höhe, Ortstafeln, km-Pfosten, Passschild, Ziel. Klausen hat eigene Szenerie (Urnerboden-Weiden, Claridenwand, Chlus).
+- `app.js` – UI, Bluetooth, Modi, Workout-Player, Pass-Fahrten, Fahrt-Aufzeichnung, Demo, Speicher. Alle Dateien oben werden vorher als normale `<script>` geladen (globale Funktionen) → **keine doppelten Namen** auf oberster Ebene.
 - `style.css` – Design (Farben: Alpennacht #0f1c26, Fels #172936, Firn #eef3f5, Pass-Signalgelb #f2c200, Gletscher #3fc1c9, Alpenglühen #ff7a59; Schrift Barlow / Barlow Semi Condensed von Google Fonts).
-- Versionsnummer: `?v=N` an **allen vier Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` gleich halten und bei jeder Änderung erhöhen.
+- Versionsnummer: `?v=N` an **allen Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` gleich halten und bei jeder Änderung erhöhen.
 
 ### Modi (Variable `mode`)
-`null` | `'erg'` | `'sim'` | `'workout'` | `'calib'`. Nur einer aktiv. «Widerstand aus» = ERG: Ziel auf Minimum / Steigung: flach, danach Stop (0x08 0x01).
+`null` | `'erg'` | `'sim'` | `'workout'` | `'climb'` | `'calib'`. Nur einer aktiv. «Widerstand aus» = ERG: Ziel auf Minimum / Steigung: flach, danach Stop (0x08 0x01).
 - Befehle laufen über die CP-Warteschlange; `latestSender` schickt bei schnellen Änderungen immer nur den neuesten Wert.
 - **Steigung:** gesendet wird `effectiveGrade` = Steigung × Schwierigkeit (nur bergauf) × (Gewicht / Trainer-Gewicht); Crr wird ebenfalls mit dem Gewichtsfaktor skaliert. Grund: Über FTMS kann man dem Trainer kein Gewicht schicken; er rechnet mit dem Standardgewicht aus der Tacx-App (ohne Änderung 75 kg Fahrer + 10 kg Velo = 85 kg). Eingabe 0 bis 16 %, gesendet höchstens 20 %.
 - **Kalibrierung:** Spin Down 0x13 0x01 (Feature meldet Spin Down). Antwort enthält Ziel-Tempobereich; Status 0x14: 01 angefordert, 04 aufhören zu treten, 02 Erfolg, 03 Fehler. Am echten Flux 2 ungetestet – lehnt er ab, Hinweis auf Tacx-App.
 - **Workout:** ERG mit Zielwatt aus dem Workout (Obergrenze 700 W statt 400 W), Freifahrt-Abschnitte = Simulation flach. Auto-Pause nach 4 s ohne Kadenz. Pause = 40 % FTP. Intensität 50–150 %. Bei Verbindungsabbruch wird pausiert, nach Wiederverbinden weitergesteuert.
+- **Pass-Fahrt (`'climb'`):** virtuelles Tempo aus gemessener Leistung + Physik (Gewicht, Crr, Cw; Tremola-Pflaster Crr 0.008), Distanz läuft mit, Steigung wird über ±15 m geglättet und per Simulation (0x11) gesendet (inkl. Gewichtskorrektur/Schwierigkeit). Ohne Treten rollt man bergauf schnell aus. Ziel erreicht → Bestzeit in `profile.climbs`, Pass-Abzeichen. «Widerstand aus» pausiert nur den Widerstand.
 - **Rampentest:** 5 Min. 100 W, dann +20 W/Min. ab 120 W. Ende per Knopf oder automatisch, wenn die Kadenz 6 s unter 35 U/min liegt. FTP = 75 % der besten 60-s-Leistung, Übernahme per Knopf.
 
 ### Fahrt und Spiel
 - Eine Fahrt startet automatisch beim ersten Treten (Kadenz > 0 oder > 5 W) und endet mit «Beenden», Trennen oder Ende des Workouts. Unter 60 s wird nicht gezählt.
 - Aufzeichnung im Sekundentakt (setInterval 1 s mit gemessener Zeit), nicht pro Paket (Pakete kommen doppelt).
 - Sterne: Anteil der Zeit im Zielbereich (±10 %, mind. ±10 W; die ersten 5 s nach Zielwechsel zählen nicht): ≥ 90 % ★★★, ≥ 75 % ★★, ≥ 50 % ★, nur wenn das Workout fertig gefahren wurde. Bonus-Höhenmeter +5/10/20 %.
-- Speicher: `localStorage` `vt.settings`, `vt.profile`, `vt.workouts` (importierte), `vt.best` (beste Sterne je Workout). Nur auf dem Gerät.
+- Speicher: `localStorage` `vt.settings`, `vt.profile` (inkl. `climbs` = Bestzeiten), `vt.workouts` (importierte), `vt.best` (beste Sterne je Workout), `vt.climbreal` (echte Profile aus GPX je Pass), `vt.customclimbs` (eigene GPX-Strecken). Nur auf dem Gerät.
+- Echte Höhendaten: Google Maps liefert Höhen nur über die kostenpflichtige Elevation API mit eigenem Schlüssel → stattdessen GPX-Import (swisstopo map.geo.admin.ch, Komoot, Bikemap). Später möglich: Höhen direkt im Handy-Browser von einer offenen Quelle laden.
 
 ## Tests
-- `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen.
-- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest; Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
+- `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX (30 Tests).
+- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen, GPX-Import (32 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
 - `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).

@@ -108,7 +108,7 @@ function weekStreak(weeks, goalMin, now = new Date()) {
 function newProfile() {
   return {
     totalHm: 0, totalKm: 0, totalKj: 0, totalSeconds: 0, rides: 0,
-    workoutsDone: 0, badges: {}, weeks: {}, bestStreak: 0, history: [],
+    workoutsDone: 0, badges: {}, weeks: {}, bestStreak: 0, history: [], climbs: {},
   };
 }
 
@@ -140,6 +140,14 @@ const BADGES = [
     check: (r) => r.cadence95Seconds >= 300 },
   { id: 'fruehaufsteher', name: 'Frühaufsteher', text: 'Vor 7 Uhr losgefahren', symbol: '☀',
     check: (r) => r.seconds >= 600 && r.startHour < 7 },
+  { id: 'erster-pass', name: 'Passhöhe!', text: 'Den ersten Pass in der App bezwungen', symbol: '⛰',
+    check: (r) => Boolean(r.climb && r.climb.completed) },
+  { id: 'drei-paesse', name: 'Pässesammler', text: 'Drei verschiedene Pässe bezwungen', symbol: '3P',
+    check: (r, p) => Object.keys(p.climbs || {}).length >= 3 },
+  { id: 'tremola', name: 'Tremola', text: 'Gotthard über das Kopfsteinpflaster der Tremola', symbol: 'G',
+    check: (r) => Boolean(r.climb && r.climb.completed && r.climb.id === 'gotthard-airolo') },
+  { id: 'dach', name: 'Dach der Schweiz', text: 'Umbrailpass, der höchste Strassenpass der Schweiz', symbol: '2501',
+    check: (r) => Boolean(r.climb && r.climb.completed && r.climb.id === 'umbrail-santamaria') },
   { id: '100-km', name: 'Hunderter', text: 'Insgesamt 100 km gefahren', symbol: '100',
     check: (r, p) => p.totalKm >= 100 },
   { id: 'serie-3', name: 'Dranbleiben', text: 'Wochenziel 3 Wochen in Folge erreicht', symbol: '3×',
@@ -172,6 +180,15 @@ function evaluateRide(profile, ride, opts = {}) {
   p.totalSeconds += ride.seconds || 0;
   p.rides += 1;
   if (ride.workout && ride.workout.completed) p.workoutsDone += 1;
+  // Pass bezwungen: Bestzeit führen
+  let climbResult = null;
+  if (ride.climb && ride.climb.completed) {
+    p.climbs = p.climbs || {};
+    const prev = p.climbs[ride.climb.id];
+    const best = prev ? Math.min(prev.best, ride.climb.seconds) : ride.climb.seconds;
+    climbResult = { prevBest: prev ? prev.best : null, newBest: !prev || ride.climb.seconds < prev.best, count: prev ? prev.count + 1 : 1 };
+    p.climbs[ride.climb.id] = { name: ride.climb.name, best, count: climbResult.count, last: now.toISOString() };
+  }
   const wk = isoWeekKey(now);
   p.weeks[wk] = (p.weeks[wk] || 0) + (ride.seconds || 0) / 60;
   const streak = weekStreak(p.weeks, goalMin, now);
@@ -193,13 +210,13 @@ function evaluateRide(profile, ride, opts = {}) {
   const summary = {
     date: now.toISOString(), seconds: ride.seconds, km: ride.km, kJ: ride.kJ,
     avgPower: ride.avgPower, hm: Math.round(hm), stars,
-    workout: ride.workout ? ride.workout.name : null,
+    workout: ride.workout ? ride.workout.name : ride.climb ? ride.climb.name : null,
   };
   p.history = [summary, ...(p.history || [])].slice(0, 50);
 
   return {
     profile: p, hm, baseHm, bonusHm, newBadges, before, after,
-    levelUp: after.level > before.level, streak,
+    levelUp: after.level > before.level, streak, climbResult,
   };
 }
 

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -149,6 +149,31 @@
         <div class="mode-state">Steigung ist <span id="simState" class="pill pill-off">aus</span></div>
       </div>
 
+      <!-- Laufende Pass-Fahrt -->
+      <div id="panel-climb" class="panel panel-climb" hidden>
+        <div class="cl-view">
+          <canvas id="climbCanvas" class="cl-canvas"></canvas>
+          <div class="cl-hud">
+            <div class="cl-grade"><span id="clGrade">0.0</span><small>%</small></div>
+            <div class="cl-togo"><b id="clKm">0.0</b> km<br><b id="clHm">0</b> Hm bis oben</div>
+          </div>
+          <div class="cl-name" id="clName">Pass</div>
+          <div class="cl-msg" id="clMsg" hidden></div>
+        </div>
+        <canvas id="climbProfile" class="cl-profile" height="70"></canvas>
+        <div class="cl-stats">
+          <span><b id="clTime">0:00</b> Zeit</span>
+          <span><b id="clAlt">0</b> m ü. M.</span>
+          <span><b id="clSpeed">0.0</b> km/h</span>
+          <span><b id="clNext">0.0</b> % nächste 500 m</span>
+        </div>
+        <canvas id="climbMap" class="cl-map" height="140" hidden></canvas>
+        <div class="actions">
+          <button id="clPauseBtn" type="button" class="btn btn-quiet">Widerstand aus</button>
+          <button id="clEndBtn" type="button" class="btn btn-stop">Beenden</button>
+        </div>
+      </div>
+
       <!-- Laufendes Workout -->
       <div id="panel-workout" class="panel" hidden>
         <div class="wo-head">
@@ -187,6 +212,21 @@
       </div>
     </section>
 
+    <!-- ===================== Pässe ===================== -->
+    <section id="tab-climbs" class="tab" data-tab="climbs" hidden>
+      <div class="section-head">
+        <h2>Pässe</h2>
+        <label class="btn btn-quiet btn-small file-btn">
+          Eigene Strecke (GPX)
+          <input id="gpxNewInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml">
+        </label>
+      </div>
+      <p class="hint hint-left">Fahr echte Schweizer Pässe nach. Der Trainer folgt der Steigung Meter für Meter. Länge, Höhenmeter und Steigungen stammen aus echten Daten. Den genauen Verlauf bekommt ein Pass, sobald du eine GPX-Datei lädst.</p>
+      <div id="gpxMsg" class="notice" hidden></div>
+      <div id="climbList" class="climb-list"></div>
+      <input id="gpxClimbInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+    </section>
+
     <!-- ===================== Workouts ===================== -->
     <section id="tab-workouts" class="tab" data-tab="workouts" hidden>
       <div class="section-head">
@@ -215,7 +255,10 @@
       <h3>Abzeichen</h3>
       <div id="badgeGrid" class="badges"></div>
 
-      <h3>Pässe</h3>
+      <h3>Bezwungene Pässe</h3>
+      <ul id="conqueredList" class="history"></ul>
+
+      <h3>Passjagd-Stufen</h3>
       <ol id="passList" class="passes"></ol>
 
       <h3>Letzte Fahrten</h3>
@@ -303,9 +346,10 @@
 
   <nav class="tabbar" aria-label="Bereiche">
     <button type="button" class="tabbar-btn is-active" data-go="ride">Fahren</button>
+    <button type="button" class="tabbar-btn" data-go="climbs">Pässe</button>
     <button type="button" class="tabbar-btn" data-go="workouts">Workouts</button>
     <button type="button" class="tabbar-btn" data-go="progress">Erfolge</button>
-    <button type="button" class="tabbar-btn" data-go="settings">Einstellungen</button>
+    <button type="button" class="tabbar-btn" data-go="settings">Optionen</button>
   </nav>
 
   <!-- Toast für Abzeichen und Hinweise -->
@@ -322,14 +366,17 @@
       <div id="sumLevel" class="sum-level"></div>
       <div id="sumStats" class="sum-stats"></div>
       <div id="sumFtp" class="sum-ftp" hidden></div>
+      <div id="sumClimb" class="sum-ftp" hidden></div>
       <div id="sumBadges" class="sum-badges"></div>
       <button id="sumCloseBtn" type="button" class="btn btn-primary btn-wide">Weiter</button>
     </div>
   </div>
 
-  <script src="ftms.js?v=7"></script>
-  <script src="workouts.js?v=7"></script>
-  <script src="game.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="ftms.js?v=8"></script>
+  <script src="workouts.js?v=8"></script>
+  <script src="game.js?v=8"></script>
+  <script src="climbs.js?v=8"></script>
+  <script src="landscape.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
