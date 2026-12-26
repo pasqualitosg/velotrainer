@@ -1,0 +1,337 @@
+/* Velotrainer Beta – «Passjagd»
+   Farben: Alpennacht, Fels, Firn, Pass-Signalgelb, Gletscher, Alpenglühen */
+:root {
+  --night: #0f1c26;
+  --rock: #172936;
+  --rock-2: #213747;
+  --line: #2c4556;
+  --snow: #eef3f5;
+  --mist: #93a6b2;
+  --signal: #f2c200;
+  --signal-ink: #1d1700;
+  --glacier: #3fc1c9;
+  --glow: #ff7a59;
+  --go: #23a36a;
+  --stop: #e5484d;
+  --num: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --text: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r-lg: 18px;
+  --r-md: 12px;
+  --r-sm: 8px;
+  --tabbar-h: 64px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--text);
+  font-size: 16px;
+  line-height: 1.45;
+  background: var(--night);
+  color: var(--snow);
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+}
+h2 { font-family: var(--num); font-weight: 700; font-size: 1.7rem; margin: 0.4rem 0 0.8rem; letter-spacing: 0.01em; }
+h3 { font-family: var(--num); font-weight: 600; font-size: 1.2rem; margin: 1.6rem 0 0.6rem; color: var(--snow); }
+a { color: var(--glacier); }
+:focus-visible { outline: 3px solid var(--glacier); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* --- Kopf ---------------------------------------------------------------- */
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  padding: calc(env(safe-area-inset-top) + 0.6rem) 1rem 0.6rem;
+}
+.brand { display: grid; gap: 0.2rem; justify-items: start; }
+.brand-row { display: flex; align-items: baseline; gap: 0.4rem; }
+.brand-name { font-family: var(--num); font-weight: 700; font-size: 1.35rem; }
+.brand-beta {
+  font-size: 0.75rem; font-weight: 600; color: var(--signal-ink); background: var(--signal);
+  padding: 0.05rem 0.45rem; border-radius: 4px;
+}
+.conn { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.status { font-size: 0.8rem; padding: 0.1rem 0.55rem; border-radius: 999px; color: var(--mist); background: var(--rock); }
+.status-connected { color: #04211f; background: var(--glacier); }
+.status-connecting { color: var(--signal-ink); background: var(--signal); }
+.status-error { color: #fff; background: var(--stop); }
+
+/* --- Knöpfe -------------------------------------------------------------- */
+.btn {
+  font: inherit; font-weight: 600; border: 0; border-radius: var(--r-sm);
+  padding: 0.55rem 1rem; color: var(--snow); background: var(--rock-2); cursor: pointer;
+  min-height: 44px; touch-action: manipulation;
+}
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn-primary { background: var(--signal); color: var(--signal-ink); }
+.btn-quiet { background: var(--rock-2); }
+.btn-go { background: var(--go); color: #fff; }
+.btn-stop { background: var(--stop); color: #fff; }
+.btn-small { min-height: 36px; padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.btn-wide { width: 100%; margin-top: 0.6rem; }
+.btn-step { font-family: var(--num); font-size: 1.5rem; font-weight: 700; min-height: 58px; background: var(--rock-2); }
+.btn:not(:disabled):active { transform: translateY(1px); }
+.chip {
+  font: inherit; font-size: 0.95rem; border: 1px solid var(--line); background: transparent; color: var(--snow);
+  border-radius: 999px; padding: 0.35rem 0.9rem; min-height: 38px; cursor: pointer;
+}
+.chip.is-active { background: var(--snow); color: var(--night); border-color: var(--snow); }
+
+.notice { margin: 0.5rem 1rem; padding: 0.7rem 0.9rem; border-radius: var(--r-md); background: var(--rock-2); }
+.notice-warn { background: #4a1f22; }
+.notice-ok { background: #123d33; }
+.hint { color: var(--mist); font-size: 0.9rem; text-align: center; margin: 0.5rem 0; }
+.hint-left { text-align: left; }
+
+/* --- Passjagd (Stufe als Bergprofil) – das Herzstück ------------------------ */
+.climb {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 0.8rem;
+  margin: 0.2rem 1rem 0.8rem; padding: 0.8rem 0.9rem 0.7rem; border-radius: var(--r-lg);
+  background: linear-gradient(180deg, #1a3242 0%, var(--rock) 100%);
+}
+.climb-level { font-size: 0.85rem; color: var(--mist); }
+.climb-pass { font-family: var(--num); font-weight: 700; font-size: 1.25rem; line-height: 1.1; white-space: nowrap; }
+.climb-meta { font-size: 0.85rem; color: var(--mist); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.climb-art { position: relative; height: 66px; min-width: 0; }
+.climb-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.climb-ridge { fill: #1f3949; }
+.climb-back { fill: #34536a; }
+.climb-snow { fill: #dfe9ee; opacity: 0.85; }
+.climb-road-all { fill: none; stroke: rgba(238, 243, 245, 0.35); stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.climb-road { fill: none; stroke: var(--signal); stroke-width: 3.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.climb-rider {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: var(--signal); border: 3px solid var(--night); box-shadow: 0 0 0 2px var(--signal);
+  transition: left 0.8s ease, top 0.8s ease;
+}
+.climb-flag {
+  position: absolute; width: 2px; height: 18px; margin: -18px 0 0 -2px; background: var(--snow);
+}
+.climb-flag::after {
+  content: ""; position: absolute; left: 2px; top: 0; width: 12px; height: 8px; background: #e5484d;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.climb-side { display: grid; justify-items: center; gap: 0.15rem; }
+.ring { position: relative; width: 44px; height: 44px; }
+.ring svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: #2a4557; stroke-width: 5; }
+.ring-fg { fill: none; stroke: var(--glacier); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--num); font-weight: 700; font-size: 0.85rem; }
+.climb-streak { font-size: 0.75rem; color: var(--mist); white-space: nowrap; }
+.climb.is-levelup .climb-road { animation: glow 1.2s ease 2; }
+@keyframes glow { 50% { stroke: var(--glow); } }
+
+/* --- Live-Werte ------------------------------------------------------------ */
+.live { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 0.5rem; margin: 0 1rem; }
+.live-box { background: var(--rock); border-radius: var(--r-md); padding: 0.5rem 0.3rem 0.45rem; text-align: center; }
+.live-value {
+  font-family: var(--num); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  font-size: clamp(2.4rem, 12vw, 5.5rem);
+}
+.live-power .live-value { font-size: clamp(2.9rem, 15vw, 6.5rem); }
+.live-unit { color: var(--mist); font-size: 0.85rem; margin-top: 0.15rem; }
+
+/* --- Laufende Fahrt ---------------------------------------------------------- */
+.ride {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+  margin: 0.6rem 1rem 0; padding: 0.45rem 0.6rem 0.45rem 0.9rem; border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.ride-stats { display: flex; gap: 0.7rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--mist); }
+.ride-stats b { color: var(--snow); font-family: var(--num); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.ride-hm b { color: var(--signal); }
+
+main { padding: 0 1rem; max-width: 760px; margin: 0 auto; }
+.tab { padding-top: 0.9rem; }
+
+/* --- Modus-Wahl ---------------------------------------------------------------- */
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--rock); border-radius: var(--r-md); padding: 4px; gap: 4px; }
+.seg-btn { font: inherit; font-weight: 600; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--mist); min-height: 42px; cursor: pointer; }
+.seg-btn.is-active { background: var(--rock-2); color: var(--snow); }
+
+.panel { margin-top: 0.8rem; background: var(--rock); border-radius: var(--r-lg); padding: 1rem; }
+.target { text-align: center; }
+.target-label { color: var(--mist); font-size: 0.95rem; }
+.target-value {
+  font-family: var(--num); font-weight: 700; line-height: 1; color: var(--signal);
+  font-size: clamp(4rem, 22vw, 7.5rem); font-variant-numeric: tabular-nums;
+}
+.target-value small { font-size: 0.35em; color: var(--mist); margin-left: 0.15em; font-weight: 600; }
+.target-zone { display: inline-block; margin-top: 0.3rem; padding: 0.1rem 0.7rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--night); background: var(--mist); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.9rem; }
+.presets { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: center; margin-top: 0.7rem; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.8rem; }
+.actions .btn { min-height: 58px; font-size: 1.1rem; }
+.actions-3 { grid-template-columns: 1fr 1fr 1fr; }
+.actions-3 .btn { font-size: 1rem; }
+.mode-state { text-align: center; margin-top: 0.6rem; color: var(--mist); font-size: 0.9rem; }
+.pill { padding: 0.05rem 0.55rem; border-radius: 999px; font-weight: 600; }
+.pill-off { background: var(--rock-2); color: var(--mist); }
+.pill-on { background: var(--go); color: #fff; }
+
+/* Steigungs-Strasse */
+.grade-road { height: 46px; margin: 0.5rem auto 0; max-width: 260px; position: relative; overflow: hidden; }
+.grade-road-line {
+  position: absolute; left: -10%; right: -10%; top: 50%; height: 8px; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, var(--snow) 0 18px, transparent 18px 30px), #3b5566;
+  transform-origin: 50% 50%; transition: transform 0.4s ease;
+}
+
+/* --- Workout-Player ----------------------------------------------------------- */
+.wo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+.wo-name { font-family: var(--num); font-weight: 700; font-size: 1.25rem; line-height: 1.15; }
+.wo-seg { color: var(--mist); font-size: 0.9rem; }
+.wo-hit { text-align: right; line-height: 1.1; }
+.wo-hit span { display: block; font-family: var(--num); font-weight: 700; font-size: 1.4rem; color: var(--glacier); }
+.wo-hit small { color: var(--mist); font-size: 0.75rem; }
+.wo-now { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 0.6rem; margin-top: 0.4rem; }
+.wo-target { text-align: center; }
+.wo-timer { text-align: center; }
+.wo-remaining { font-family: var(--num); font-weight: 700; font-size: clamp(2.6rem, 13vw, 4.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.wo-timer-label { color: var(--mist); font-size: 0.8rem; }
+.wo-cue {
+  margin-top: 0.6rem; padding: 0.55rem 0.8rem; border-radius: var(--r-md);
+  background: var(--signal); color: var(--signal-ink); font-weight: 600; text-align: center;
+}
+.wo-next { margin-top: 0.5rem; color: var(--mist); text-align: center; font-size: 0.95rem; }
+.in-workout .climb { display: none; }
+.in-workout .tab { padding-top: 0.6rem; }
+.wo-chart { width: 100%; height: 118px; display: block; margin-top: 0.6rem; border-radius: var(--r-sm); background: var(--night); }
+.wo-progress { display: flex; justify-content: space-between; color: var(--mist); font-size: 0.85rem; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.wo-intensity { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-top: 0.6rem; color: var(--mist); }
+.wo-intensity b { color: var(--snow); font-family: var(--num); font-size: 1.2rem; min-width: 3.5rem; text-align: center; }
+.wo-intensity .btn-step { font-size: 1rem; min-height: 38px; }
+
+/* --- Workout-Liste --------------------------------------------------------------- */
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.file-btn { display: inline-flex; align-items: center; position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.wo-list { display: grid; gap: 0.7rem; margin-top: 0.6rem; }
+.wo-card { background: var(--rock); border-radius: var(--r-lg); padding: 0.85rem 0.9rem; }
+.wo-card-top { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; }
+.wo-card h4 { margin: 0; font-family: var(--num); font-weight: 700; font-size: 1.2rem; }
+.wo-card-meta { color: var(--mist); font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wo-card p { margin: 0.3rem 0 0.5rem; color: var(--mist); font-size: 0.92rem; }
+.wo-card canvas { width: 100%; height: 54px; display: block; border-radius: 6px; background: var(--night); }
+.wo-card-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; align-items: center; }
+.wo-card-actions .btn-primary { flex: 1; }
+.wo-card-best { color: var(--signal); font-size: 0.9rem; margin-left: auto; }
+
+/* --- Erfolge ------------------------------------------------------------------------ */
+.totals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+.total { background: var(--rock); border-radius: var(--r-md); padding: 0.6rem 0.8rem; }
+.total b { display: block; font-family: var(--num); font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.total span { color: var(--mist); font-size: 0.85rem; }
+.week-bar { height: 12px; border-radius: 6px; background: var(--rock-2); overflow: hidden; }
+.week-bar-fill { height: 100%; width: 0; background: var(--glacier); border-radius: 6px; transition: width 0.6s ease; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
+.badge { display: grid; grid-template-columns: 48px 1fr; gap: 0.6rem; align-items: center; background: var(--rock); border-radius: var(--r-md); padding: 0.55rem; }
+.badge-icon {
+  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%;
+  font-family: var(--num); font-weight: 700; font-size: 1.05rem;
+  background: var(--signal); color: var(--signal-ink); border: 3px solid #fff3b0;
+}
+.badge-name { font-weight: 600; font-size: 0.92rem; line-height: 1.2; }
+.badge-text { color: var(--mist); font-size: 0.78rem; line-height: 1.25; }
+.badge.is-locked .badge-icon { background: var(--rock-2); color: var(--mist); border-color: var(--line); }
+.badge.is-locked .badge-name { color: var(--mist); }
+.passes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.passes li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0.5rem; align-items: center; padding: 0.35rem 0.6rem; border-radius: var(--r-sm); color: var(--mist); }
+.passes li.done { color: var(--snow); }
+.passes li.done .pass-mark { color: var(--signal); }
+.passes li.current { background: var(--rock); color: var(--snow); font-weight: 600; }
+.pass-alt { font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.history { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.history li { background: var(--rock); border-radius: var(--r-md); padding: 0.55rem 0.8rem; font-size: 0.9rem; }
+.history .h-top { display: flex; justify-content: space-between; gap: 0.5rem; }
+.history .h-meta { color: var(--mist); font-size: 0.85rem; }
+.history .h-hm { color: var(--signal); font-weight: 600; white-space: nowrap; }
+
+/* --- Einstellungen ------------------------------------------------------------------ */
+.form { display: grid; gap: 0.35rem; }
+.field { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; background: var(--rock); border-radius: var(--r-md); padding: 0.45rem 0.8rem; min-height: 54px; }
+.field-input { display: flex; align-items: center; gap: 0.4rem; color: var(--mist); white-space: nowrap; }
+.field input[type="number"] {
+  width: 6.2rem; font: inherit; font-family: var(--num); font-size: 1.25rem; font-weight: 600; text-align: right;
+  background: var(--night); color: var(--snow); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0.3rem 0.5rem;
+}
+.field-check { justify-content: flex-start; }
+.field-check input { width: 22px; height: 22px; accent-color: var(--signal); }
+.zones { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.zones td { padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); }
+.zones td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.zone-dot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: -0.05rem; margin-right: 0.4rem; }
+.calib { background: var(--rock); border-radius: var(--r-lg); padding: 0.8rem 0.9rem; }
+.calib-status { font-weight: 600; margin: 0.4rem 0 0.7rem; }
+.advanced, .debug { margin-top: 1.2rem; }
+.advanced summary, .debug summary { cursor: pointer; color: var(--mist); padding: 0.4rem 0; }
+.advanced .field { margin-bottom: 0.35rem; }
+.device-info { color: var(--mist); font-size: 0.85rem; margin: 0.3rem 0; }
+.debug-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
+#log {
+  margin: 0; max-height: 260px; overflow-y: auto; padding: 0.6rem; font-size: 0.75rem;
+  background: #08121a; border: 1px solid var(--line); border-radius: var(--r-sm);
+  font-family: Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-all;
+}
+.version { margin: 1.5rem 0 0.5rem; color: var(--mist); font-size: 0.9rem; text-align: center; }
+#appVersion { color: var(--snow); font-weight: 700; }
+.version-warning { display: block; margin-top: 0.3rem; color: #ff9b8f; }
+
+/* --- Tab-Leiste unten ------------------------------------------------------------------- */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 0 max(0px, calc((100% - 760px) / 2)) env(safe-area-inset-bottom);
+  background: rgba(15, 28, 38, 0.96); border-top: 1px solid var(--line);
+}
+.tabbar-btn {
+  font: inherit; font-size: 0.85rem; font-weight: 600; border: 0; background: transparent; color: var(--mist);
+  height: var(--tabbar-h); cursor: pointer; position: relative;
+}
+.tabbar-btn.is-active { color: var(--snow); }
+.tabbar-btn.is-active::before {
+  content: ""; position: absolute; left: 28%; right: 28%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--signal);
+}
+
+/* --- Toast ---------------------------------------------------------------------------------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px); z-index: 30;
+  transform: translateX(-50%); max-width: calc(100% - 2rem);
+  background: var(--snow); color: var(--night); font-weight: 600; padding: 0.7rem 1rem; border-radius: var(--r-md);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* --- Zusammenfassung -------------------------------------------------------------------------- */
+.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(6, 12, 17, 0.82); display: grid; place-items: center; padding: 1rem; }
+.confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sheet {
+  position: relative; width: 100%; max-width: 440px; max-height: calc(100vh - 2rem); overflow-y: auto;
+  background: var(--rock); border-radius: 22px; padding: 1.3rem 1.2rem 1.1rem; text-align: center;
+}
+.sheet h2 { margin-top: 0; }
+.sum-stars { font-size: 2.4rem; letter-spacing: 0.15em; color: var(--signal); min-height: 0.5rem; }
+.sum-stars .off { color: var(--rock-2); }
+.sum-hm { font-family: var(--num); font-weight: 700; font-size: 3.2rem; color: var(--signal); line-height: 1; }
+.sum-level { color: var(--mist); margin: 0.3rem 0 0.8rem; }
+.sum-level b { color: var(--snow); }
+.sum-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: 0.6rem 0; }
+.sum-stats div { background: var(--night); border-radius: var(--r-sm); padding: 0.45rem 0.2rem; }
+.sum-stats b { display: block; font-family: var(--num); font-size: 1.35rem; }
+.sum-stats span { color: var(--mist); font-size: 0.78rem; }
+.sum-ftp { background: var(--night); border-radius: var(--r-md); padding: 0.8rem; margin: 0.6rem 0; }
+.sum-ftp b { font-family: var(--num); font-size: 2.2rem; color: var(--glacier); display: block; line-height: 1.1; }
+.sum-badges { display: grid; gap: 0.5rem; margin: 0.6rem 0; text-align: left; }
+
+/* Querformat auf dem Handy: Werte nebeneinander, weniger Abstand */
+@media (orientation: landscape) and (max-height: 520px) {
+  .climb { display: none; }
+  .top { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+  .live-value { font-size: clamp(2rem, 8vh, 4rem); }
+  .live-power .live-value { font-size: clamp(2.4rem, 10vh, 4.6rem); }
+}
+@media (min-width: 760px) {
+  .live, .climb, .ride, .notice { max-width: 728px; margin-left: auto; margin-right: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

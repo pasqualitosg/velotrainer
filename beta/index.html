@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1c26">
+  <title>Velotrainer Beta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-row">
+        <span class="brand-name">Velotrainer</span>
+        <span class="brand-beta">Beta</span>
+      </div>
+      <span id="status" class="status status-disconnected">Nicht verbunden</span>
+    </div>
+    <div class="conn">
+      <button id="demoBtn" type="button" class="btn btn-quiet">Demo</button>
+      <button id="connectBtn" type="button" class="btn btn-primary">Verbinden</button>
+      <button id="disconnectBtn" type="button" class="btn btn-quiet" hidden>Trennen</button>
+    </div>
+  </header>
+
+  <p id="unsupported" class="notice notice-warn" hidden>
+    Dieser Browser kann kein Bluetooth. Öffne die App in Chrome auf Android oder Windows.
+    Mit «Demo» kannst du alles ohne Trainer ausprobieren.
+  </p>
+
+  <!-- Passjagd: die Stufe als Bergprofil -->
+  <section class="climb" aria-label="Deine Stufe">
+    <div class="climb-text">
+      <div class="climb-level">Stufe <span id="levelNo">1</span></div>
+      <div class="climb-pass" id="levelPass">Brünigpass</div>
+      <div class="climb-meta"><span id="levelHm">0</span> von <span id="levelAlt">1008</span> Hm</div>
+    </div>
+    <div class="climb-art" aria-hidden="true">
+      <svg id="climbSvg" class="climb-svg" viewBox="0 0 300 90" preserveAspectRatio="none">
+        <defs>
+          <clipPath id="climbClip"><rect id="climbClipRect" x="0" y="0" width="0" height="90"/></clipPath>
+          <clipPath id="snowClip"><rect x="0" y="0" width="300" height="30"/></clipPath>
+        </defs>
+        <path id="climbRidge" class="climb-ridge" d=""/>
+        <path id="climbBack" class="climb-back" d=""/>
+        <path id="climbSnow" class="climb-snow" d="" clip-path="url(#snowClip)"/>
+        <path id="climbRoadAll" class="climb-road-all" d=""/>
+        <path id="climbRoad" class="climb-road" d="" clip-path="url(#climbClip)"/>
+      </svg>
+      <span id="climbFlag" class="climb-flag"></span>
+      <span id="climbRider" class="climb-rider"></span>
+    </div>
+    <div class="climb-side">
+      <div class="ring" title="Wochenziel">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="ring-bg" cx="22" cy="22" r="18"/>
+          <circle id="weekRing" class="ring-fg" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"/>
+        </svg>
+        <span id="weekRingText" class="ring-text">0</span>
+      </div>
+      <div class="climb-streak"><span id="streakNo">0</span> Wo. Serie</div>
+    </div>
+  </section>
+
+  <!-- Live-Werte -->
+  <section class="live" aria-label="Messwerte">
+    <div class="live-box live-power">
+      <div class="live-value" id="power">--</div>
+      <div class="live-unit">Watt</div>
+    </div>
+    <div class="live-box">
+      <div class="live-value" id="cadence">--</div>
+      <div class="live-unit">U/min</div>
+    </div>
+    <div class="live-box">
+      <div class="live-value" id="speed">--</div>
+      <div class="live-unit">km/h</div>
+    </div>
+  </section>
+
+  <!-- Laufende Fahrt -->
+  <section id="rideBar" class="ride" hidden>
+    <div class="ride-stats">
+      <span><b id="rideTime">0:00</b> Zeit</span>
+      <span><b id="rideKm">0.0</b> km</span>
+      <span><b id="rideKj">0</b> kJ</span>
+      <span class="ride-hm"><b id="rideHm">+0</b> Hm</span>
+    </div>
+    <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small">Beenden</button>
+  </section>
+
+  <main>
+    <!-- ===================== Fahren ===================== -->
+    <section id="tab-ride" class="tab" data-tab="ride">
+      <div id="modePicker" class="seg" role="tablist" aria-label="Modus">
+        <button type="button" class="seg-btn is-active" data-mode="erg" role="tab">ERG (feste Watt)</button>
+        <button type="button" class="seg-btn" data-mode="sim" role="tab">Steigung</button>
+      </div>
+
+      <!-- ERG -->
+      <div id="panel-erg" class="panel">
+        <div class="target">
+          <div class="target-label">Ziel</div>
+          <div class="target-value"><span id="targetPower">100</span><small>W</small></div>
+          <div class="target-zone" id="targetZone">Zone 1</div>
+        </div>
+        <div class="steps">
+          <button type="button" class="btn btn-step" data-step="-50">−50</button>
+          <button type="button" class="btn btn-step" data-step="-10">−10</button>
+          <button type="button" class="btn btn-step" data-step="10">+10</button>
+          <button type="button" class="btn btn-step" data-step="50">+50</button>
+        </div>
+        <div id="ergRange" class="hint"></div>
+        <div class="actions">
+          <button id="ergStartBtn" type="button" class="btn btn-go" disabled>ERG starten</button>
+          <button type="button" class="btn btn-stop js-stop" disabled>Widerstand aus</button>
+        </div>
+        <div class="mode-state">ERG ist <span id="ergState" class="pill pill-off">aus</span></div>
+      </div>
+
+      <!-- Steigung -->
+      <div id="panel-sim" class="panel" hidden>
+        <div class="target">
+          <div class="target-label">Steigung</div>
+          <div class="target-value"><span id="gradeValue">0.0</span><small>%</small></div>
+          <div class="grade-road" aria-hidden="true"><div id="gradeRoad" class="grade-road-line"></div></div>
+        </div>
+        <div class="steps">
+          <button type="button" class="btn btn-step" data-grade="-1">−1</button>
+          <button type="button" class="btn btn-step" data-grade="-0.5">−0.5</button>
+          <button type="button" class="btn btn-step" data-grade="0.5">+0.5</button>
+          <button type="button" class="btn btn-step" data-grade="1">+1</button>
+        </div>
+        <div class="presets">
+          <button type="button" class="chip" data-grade-set="0">Flach</button>
+          <button type="button" class="chip" data-grade-set="3">3 %</button>
+          <button type="button" class="chip" data-grade-set="6">6 %</button>
+          <button type="button" class="chip" data-grade-set="9">9 %</button>
+          <button type="button" class="chip" data-grade-set="12">12 %</button>
+        </div>
+        <div id="simInfo" class="hint"></div>
+        <div class="actions">
+          <button id="simStartBtn" type="button" class="btn btn-go" disabled>Steigung starten</button>
+          <button type="button" class="btn btn-stop js-stop" disabled>Widerstand aus</button>
+        </div>
+        <div class="mode-state">Steigung ist <span id="simState" class="pill pill-off">aus</span></div>
+      </div>
+
+      <!-- Laufendes Workout -->
+      <div id="panel-workout" class="panel" hidden>
+        <div class="wo-head">
+          <div>
+            <div class="wo-name" id="woName">Workout</div>
+            <div class="wo-seg" id="woSegLabel">Abschnitt</div>
+          </div>
+          <div class="wo-hit"><span id="woStarsLive">–</span><small>im Ziel</small></div>
+        </div>
+        <div class="wo-now">
+          <div class="wo-target">
+            <div class="target-value"><span id="woTarget">--</span><small>W</small></div>
+            <div class="target-zone" id="woZone">Zone</div>
+          </div>
+          <div class="wo-timer">
+            <div class="wo-remaining" id="woRemaining">0:00</div>
+            <div class="wo-timer-label">bis zum nächsten Abschnitt</div>
+          </div>
+        </div>
+        <div class="wo-cue" id="woCue" hidden></div>
+        <div class="wo-next" id="woNext"></div>
+        <canvas id="woChart" class="wo-chart" height="118"></canvas>
+        <div class="wo-progress"><span id="woElapsed">0:00</span><span id="woTotal">0:00</span></div>
+        <div class="wo-intensity">
+          <span>Intensität</span>
+          <button type="button" class="btn btn-step btn-small" data-intensity="-5">−5 %</button>
+          <b id="woIntensity">100 %</b>
+          <button type="button" class="btn btn-step btn-small" data-intensity="5">+5 %</button>
+        </div>
+        <div class="actions actions-3">
+          <button id="woPauseBtn" type="button" class="btn btn-quiet">Pause</button>
+          <button id="woSkipBtn" type="button" class="btn btn-quiet">Überspringen</button>
+          <button id="woEndBtn" type="button" class="btn btn-stop">Beenden</button>
+        </div>
+        <button id="woGiveUpBtn" type="button" class="btn btn-stop btn-wide" hidden>Ich kann nicht mehr</button>
+      </div>
+    </section>
+
+    <!-- ===================== Workouts ===================== -->
+    <section id="tab-workouts" class="tab" data-tab="workouts" hidden>
+      <div class="section-head">
+        <h2>Workouts</h2>
+        <label class="btn btn-quiet btn-small file-btn">
+          .zwo importieren
+          <input id="zwoInput" type="file" accept=".zwo,.xml,application/xml,text/xml" multiple>
+        </label>
+      </div>
+      <p class="hint hint-left">Zielwatt richten sich nach deiner FTP von <b id="ftpInline">200</b> W. Workouts steuern den Trainer im ERG-Modus.</p>
+      <div id="importMsg" class="notice" hidden></div>
+      <div id="workoutList" class="wo-list"></div>
+    </section>
+
+    <!-- ===================== Erfolge ===================== -->
+    <section id="tab-progress" class="tab" data-tab="progress" hidden>
+      <h2>Erfolge</h2>
+      <div class="totals" id="totals"></div>
+
+      <h3>Wochenziel</h3>
+      <div class="week">
+        <div class="week-bar"><div id="weekBar" class="week-bar-fill"></div></div>
+        <div class="hint hint-left" id="weekText"></div>
+      </div>
+
+      <h3>Abzeichen</h3>
+      <div id="badgeGrid" class="badges"></div>
+
+      <h3>Pässe</h3>
+      <ol id="passList" class="passes"></ol>
+
+      <h3>Letzte Fahrten</h3>
+      <ul id="historyList" class="history"></ul>
+    </section>
+
+    <!-- ===================== Einstellungen ===================== -->
+    <section id="tab-settings" class="tab" data-tab="settings" hidden>
+      <h2>Einstellungen</h2>
+      <div class="form">
+        <label class="field">
+          <span>FTP (Dauerleistung)</span>
+          <span class="field-input"><input id="setFtp" type="number" inputmode="numeric" min="50" max="500" step="5"> W</span>
+        </label>
+        <p class="hint hint-left">Kennst du deine FTP nicht? Fahr den <a href="#" id="startRampLink">FTP-Rampentest</a>.</p>
+        <label class="field">
+          <span>Gewicht mit Velo</span>
+          <span class="field-input"><input id="setMass" type="number" inputmode="decimal" min="30" max="200" step="1"> kg</span>
+        </label>
+        <label class="field">
+          <span>Gewicht im Trainer</span>
+          <span class="field-input"><input id="setTrainerMass" type="number" inputmode="decimal" min="30" max="200" step="1"> kg</span>
+        </label>
+        <p class="hint hint-left">Der Trainer rechnet mit dem Gewicht aus der Tacx-App (ohne Änderung 85 kg). Die App gleicht den Unterschied bei der Steigung aus.</p>
+        <label class="field">
+          <span>Steigung spürbar zu</span>
+          <span class="field-input"><input id="setDifficulty" type="number" inputmode="numeric" min="0" max="100" step="10"> %</span>
+        </label>
+        <p class="hint hint-left">100 % fühlt sich an wie draussen. Weniger macht Anstiege leichter.</p>
+        <label class="field">
+          <span>Wochenziel</span>
+          <span class="field-input"><input id="setWeekGoal" type="number" inputmode="numeric" min="15" max="1200" step="15"> Min.</span>
+        </label>
+        <label class="field field-check">
+          <input id="setAutoPause" type="checkbox">
+          <span>Workout pausiert, wenn du aufhörst zu treten</span>
+        </label>
+        <label class="field field-check">
+          <input id="setWakeLock" type="checkbox">
+          <span>Bildschirm bleibt während der Fahrt an</span>
+        </label>
+      </div>
+
+      <h3>Deine Zonen</h3>
+      <table class="zones" id="zoneTable"></table>
+
+      <h3>Kalibrieren</h3>
+      <div class="calib">
+        <p class="hint hint-left">Fahr dich zuerst 10 Minuten warm. Dann beschleunigst du auf das angezeigte Tempo und hörst auf zu treten, bis der Trainer ausgerollt ist.</p>
+        <div id="calibStatus" class="calib-status">Noch nicht kalibriert.</div>
+        <button id="calibBtn" type="button" class="btn btn-primary" disabled>Kalibrierung starten</button>
+      </div>
+
+      <details class="advanced">
+        <summary>Erweitert</summary>
+        <label class="field">
+          <span>Rollwiderstand (Crr)</span>
+          <span class="field-input"><input id="setCrr" type="number" inputmode="decimal" min="0.001" max="0.0255" step="0.0005"></span>
+        </label>
+        <label class="field">
+          <span>Luftwiderstand (Cw, kg/m)</span>
+          <span class="field-input"><input id="setCw" type="number" inputmode="decimal" min="0.1" max="1.5" step="0.01"></span>
+        </label>
+        <button id="resetProgressBtn" type="button" class="btn btn-quiet btn-small">Erfolge zurücksetzen</button>
+      </details>
+
+      <details class="debug">
+        <summary>Debug-Log</summary>
+        <div id="deviceInfo" class="device-info"></div>
+        <div class="debug-actions">
+          <button id="copyLogBtn" type="button" class="btn btn-quiet btn-small">Log kopieren</button>
+          <button id="shareLogBtn" type="button" class="btn btn-quiet btn-small">Log teilen</button>
+          <button id="clearLogBtn" type="button" class="btn btn-quiet btn-small">Log leeren</button>
+        </div>
+        <pre id="log"></pre>
+      </details>
+
+      <footer class="version">
+        Velotrainer Beta, Version <span id="appVersion">?</span>.
+        <a href="../">Zur bisherigen Version</a>
+        <span id="versionWarning" class="version-warning" hidden></span>
+      </footer>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Bereiche">
+    <button type="button" class="tabbar-btn is-active" data-go="ride">Fahren</button>
+    <button type="button" class="tabbar-btn" data-go="workouts">Workouts</button>
+    <button type="button" class="tabbar-btn" data-go="progress">Erfolge</button>
+    <button type="button" class="tabbar-btn" data-go="settings">Einstellungen</button>
+  </nav>
+
+  <!-- Toast für Abzeichen und Hinweise -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Zusammenfassung nach der Fahrt -->
+  <div id="summary" class="overlay" hidden>
+    <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
+      <h2 id="sumTitle">Fahrt beendet</h2>
+      <div id="sumStars" class="sum-stars"></div>
+      <div id="sumAcc" class="hint"></div>
+      <div id="sumHm" class="sum-hm">+0 Hm</div>
+      <div id="sumLevel" class="sum-level"></div>
+      <div id="sumStats" class="sum-stats"></div>
+      <div id="sumFtp" class="sum-ftp" hidden></div>
+      <div id="sumBadges" class="sum-badges"></div>
+      <button id="sumCloseBtn" type="button" class="btn btn-primary btn-wide">Weiter</button>
+    </div>
+  </div>
+
+  <script src="ftms.js?v=7"></script>
+  <script src="workouts.js?v=7"></script>
+  <script src="game.js?v=7"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

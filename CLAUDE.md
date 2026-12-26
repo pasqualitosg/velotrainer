@@ -4,8 +4,9 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 
 
 ## Stand / Phasen
 - **Phase 1 (fertig):** verbinden und Messwerte live anzeigen (Watt, Kadenz, Tempo).
-- **Phase 2a (aktuell):** Widerstand per FTMS Control Point, **nur ERG-Modus** (feste Zielwatt).
-- Später: Simulation (Steigung, 0x11), Zielwiderstand (0x04), Spin Down (0x13) – erst umsetzen, wenn ausdrücklich gewünscht.
+- **Phase 2a (fertig im Code, Version 6 im Root):** ERG-Modus per FTMS Control Point. Meilenstein-Test am Trainer (200 W bei 55/70/90 U/min) steht noch aus.
+- **Beta (`/beta`, ab Version 7, 26.12.2026):** Phase 2b (Steigung, Gewicht, Kalibrierung) + Phase 3 (Workouts, FTP/Zonen, .zwo-Import, FTP-Rampentest) + neues Design mit Spiel-Elementen. Nur im Demo-Modus und mit automatischen Tests geprüft, **noch nicht am echten Trainer**.
+- Root (`/index.html`, `/app.js`, `/style.css`) = bewährte Version 6, **nicht ändern**, bis die Beta am Trainer getestet ist. Danach Beta in den Root übernehmen.
 
 ## Technik
 - Reines HTML + JavaScript, **kein Framework, kein Build-Schritt**. Dateien: `index.html`, `app.js`, `style.css`.
@@ -64,7 +65,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6**.
+- Aktuelle Version: **6** (Root), **7** (Beta).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -82,3 +83,32 @@ Dann in Chrome `http://localhost:8000` öffnen. (Python ist auf diesem Rechner n
 ```
 node -e "const {parseIndoorBikeData}=require('./app.js'); const b=new Uint8Array([0x44,0,0xe8,0x03,0xb4,0,0xc8,0]); console.log(parseIndoorBikeData(new DataView(b.buffer)))"
 ```
+
+
+## Beta (`/beta`) – Aufbau
+Online: https://pasqualitosg.github.io/velotrainer/beta/
+- `ftms.js` – FTMS-Protokoll: Parser, Befehle (Set Target Power 0x05, Simulation 0x11, Spin Down 0x13), Gewichtskorrektur, Physik. Reine Funktionen.
+- `workouts.js` – Zonen (Coggan Z1–Z7), Workout-Format, Bibliothek, .zwo-Import (eigener kleiner XML-Leser), Rampentest, Treffgenauigkeit/Sterne, TSS.
+- `game.js` – «Passjagd»: Höhenmeter (= Arbeit / (Masse · g)), Stufen = Schweizer Pässe nach Höhe, Wochenserie (ISO-Wochen, Wochenziel in Minuten), Abzeichen.
+- `app.js` – UI, Bluetooth, Modi, Workout-Player, Fahrt-Aufzeichnung, Demo, Speicher. Alle drei Dateien oben werden vorher als normale `<script>` geladen (globale Funktionen) → **keine doppelten Namen** auf oberster Ebene.
+- `style.css` – Design (Farben: Alpennacht #0f1c26, Fels #172936, Firn #eef3f5, Pass-Signalgelb #f2c200, Gletscher #3fc1c9, Alpenglühen #ff7a59; Schrift Barlow / Barlow Semi Condensed von Google Fonts).
+- Versionsnummer: `?v=N` an **allen vier Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` gleich halten und bei jeder Änderung erhöhen.
+
+### Modi (Variable `mode`)
+`null` | `'erg'` | `'sim'` | `'workout'` | `'calib'`. Nur einer aktiv. «Widerstand aus» = ERG: Ziel auf Minimum / Steigung: flach, danach Stop (0x08 0x01).
+- Befehle laufen über die CP-Warteschlange; `latestSender` schickt bei schnellen Änderungen immer nur den neuesten Wert.
+- **Steigung:** gesendet wird `effectiveGrade` = Steigung × Schwierigkeit (nur bergauf) × (Gewicht / Trainer-Gewicht); Crr wird ebenfalls mit dem Gewichtsfaktor skaliert. Grund: Über FTMS kann man dem Trainer kein Gewicht schicken; er rechnet mit dem Standardgewicht aus der Tacx-App (ohne Änderung 75 kg Fahrer + 10 kg Velo = 85 kg). Eingabe 0 bis 16 %, gesendet höchstens 20 %.
+- **Kalibrierung:** Spin Down 0x13 0x01 (Feature meldet Spin Down). Antwort enthält Ziel-Tempobereich; Status 0x14: 01 angefordert, 04 aufhören zu treten, 02 Erfolg, 03 Fehler. Am echten Flux 2 ungetestet – lehnt er ab, Hinweis auf Tacx-App.
+- **Workout:** ERG mit Zielwatt aus dem Workout (Obergrenze 700 W statt 400 W), Freifahrt-Abschnitte = Simulation flach. Auto-Pause nach 4 s ohne Kadenz. Pause = 40 % FTP. Intensität 50–150 %. Bei Verbindungsabbruch wird pausiert, nach Wiederverbinden weitergesteuert.
+- **Rampentest:** 5 Min. 100 W, dann +20 W/Min. ab 120 W. Ende per Knopf oder automatisch, wenn die Kadenz 6 s unter 35 U/min liegt. FTP = 75 % der besten 60-s-Leistung, Übernahme per Knopf.
+
+### Fahrt und Spiel
+- Eine Fahrt startet automatisch beim ersten Treten (Kadenz > 0 oder > 5 W) und endet mit «Beenden», Trennen oder Ende des Workouts. Unter 60 s wird nicht gezählt.
+- Aufzeichnung im Sekundentakt (setInterval 1 s mit gemessener Zeit), nicht pro Paket (Pakete kommen doppelt).
+- Sterne: Anteil der Zeit im Zielbereich (±10 %, mind. ±10 W; die ersten 5 s nach Zielwechsel zählen nicht): ≥ 90 % ★★★, ≥ 75 % ★★, ≥ 50 % ★, nur wenn das Workout fertig gefahren wurde. Bonus-Höhenmeter +5/10/20 %.
+- Speicher: `localStorage` `vt.settings`, `vt.profile`, `vt.workouts` (importierte), `vt.best` (beste Sterne je Workout). Nur auf dem Gerät.
+
+## Tests
+- `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen.
+- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest; Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
+- `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).
