@@ -1,9 +1,9 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 
-// Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js (vorher geladen)
+// Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js (vorher geladen)
 
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
@@ -21,6 +21,7 @@ if (typeof document !== 'undefined') {
   const DEFAULT_SETTINGS = {
     ftp: DEFAULT_FTP, mass: 90, trainerMass: DEFAULT_TRAINER_MASS, difficulty: 100, weekGoal: 120,
     autoPause: true, wakeLock: true, crr: DEFAULT_CRR, cw: DEFAULT_CW, calibratedAt: null, ftpSetAt: null,
+    svKey: '', svSpacing: 25, svMax: 1200, climbView: 'sv',
   };
 
   function load(key, fallback) {
@@ -908,7 +909,12 @@ if (typeof document !== 'undefined') {
           (cr && cr.prevBest !== null ? (cr.newBest ? `Neue Bestzeit! Vorher ${formatDuration(cr.prevBest)}.` : `Bestzeit ${formatDuration(cr.prevBest)}.`) : 'Deine erste Zeit an diesem Pass.')
         : `${escapeHtml(c.name)}: ${fmt1(c.distance / 1000)} von ${fmt1(c.length / 1000)} km gefahren.`;
       if (c.completed) $('sumTitle').textContent = `${c.name} bezwungen`;
-    } else climbBox.hidden = true;
+      const m = MEDALS.find((x) => x.id === c.medal);
+      if (c.completed) climbBox.innerHTML += m ? `<div style="margin-top:0.5rem">${medalDot(m.id)} <b style="display:inline;font-size:1.3rem;color:${m.color}">${m.name}</b></div>` : '<div style="margin-top:0.5rem">Diesmal ohne Medaille. Bronze wartet!</div>';
+      const st = $('sumStamp');
+      st.hidden = !c.completed;
+      if (c.completed) st.innerHTML = stampHtml({ id: c.id, name: c.name }, profile.climbs[c.id]);
+    } else { climbBox.hidden = true; $('sumStamp').hidden = true; }
     $('sumBadges').innerHTML = res.newBadges.map((b) => badgeHtml(b)).join('');
     $('summary').hidden = false;
     const celebrate = res.levelUp || res.newBadges.length > 0 || (w && w.completed) || (r.climb && r.climb.completed);
@@ -998,10 +1004,26 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  function medalDot(id) {
+    const m = MEDALS.find((x) => x.id === id);
+    return m ? `<span class="medal-dot" style="background:${m.color}" title="${m.name}">${m.name[0]}</span>` : '';
+  }
+  function myMedalTimes(c) { return medalTimes(c, settings.ftp, settings.mass, settings.crr, settings.cw); }
+
   function renderClimbList() {
     const list = $('climbList');
     list.innerHTML = '';
     const items = allClimbData().map((d) => climbById(d.id)).sort((a, b) => difficultyLevel(a) - difficultyLevel(b) || a.gain - b.gain);
+    // Nächstes Ziel: leichtester Pass, der noch fehlt
+    const next = items.find((c) => !(profile.climbs && profile.climbs[c.id]) && !c.custom);
+    const nb = $('climbNext');
+    nb.hidden = !next;
+    if (next) {
+      const gold = myMedalTimes(next)[0];
+      nb.innerHTML = `<small>Dein nächstes Ziel</small><b>${escapeHtml(next.name)} ab ${escapeHtml(next.from)}</b>` +
+        `<span>${fmt1(next.lengthKm)} km, ${fmtInt(next.gain)} Hm. Gold für dich unter ${formatDuration(gold.seconds)}.</span>`;
+      nb.onclick = () => openClimbIntro(next.id);
+    }
     for (const c of items) {
       const lvl = difficultyLevel(c);
       const best = profile.climbs && profile.climbs[c.id];
@@ -1016,21 +1038,21 @@ if (typeof document !== 'undefined') {
         </div>
         <p></p>
         <canvas height="58"></canvas>
-        <div class="cl-source${c.real ? ' is-real' : ''}">${c.real ? 'Echtes Profil aus deiner GPX-Datei' : 'Verlauf angenähert. Lade eine GPX-Datei für das exakte Profil.'}</div>
+        <div class="cl-tags">
+          <span class="cl-tag${c.real ? ' is-real' : ''}">${c.real ? (c.realSource === 'osm' ? 'Echte Strecke' : 'Echte Strecke (GPX)') : 'Verlauf angenähert'}</span>
+          ${c.route && settings.svKey ? '<span class="cl-tag is-sv">Street View</span>' : ''}
+          ${c.hairpins ? `<span class="cl-tag">${c.hairpins} Kehren</span>` : ''}
+        </div>
         <div class="cl-card-actions">
-          <button type="button" class="btn btn-primary btn-small js-ride">Fahren</button>
-          <button type="button" class="btn btn-quiet btn-small js-gpx">${c.real ? 'GPX ersetzen' : 'GPX laden'}</button>
+          <button type="button" class="btn btn-primary btn-small js-ride">Ansehen und fahren</button>
           ${c.custom ? '<button type="button" class="btn btn-quiet btn-small js-del">Löschen</button>' : ''}
-          <span class="cl-best">${best ? `Bestzeit ${formatDuration(best.best)}` : `ca. ${formatDuration(estimateClimbTime(c))}`}</span>
+          <span class="cl-best">${best ? `${best.medal ? medalDot(best.medal) + ' ' : ''}Bestzeit ${formatDuration(best.best)}` : `ca. ${formatDuration(estimateClimbTime(c))}`}</span>
         </div>`;
       card.querySelector('h4').textContent = c.name;
       card.querySelector('.cl-card-from').textContent = (c.custom ? 'Eigene Strecke' : `ab ${c.from}`) +
         `, ${f.startAlt} → ${f.summitAlt} m` + (c.region ? `, ${c.region}` : '');
       card.querySelector('p').textContent = c.text || '';
-      card.querySelector('.js-ride').addEventListener('click', () => startClimb(c.id));
-      card.querySelector('.js-gpx').addEventListener('click', () => {
-        const inp = $('gpxClimbInput'); inp.dataset.climb = c.id; inp.click();
-      });
+      card.addEventListener('click', (e) => { if (!e.target.closest('.js-del')) openClimbIntro(c.id); });
       const del = card.querySelector('.js-del');
       if (del) del.addEventListener('click', () => confirmTap(del, 'Wirklich?', () => {
         customClimbs = customClimbs.filter((x) => x.id !== c.id); delete climbReal[c.id];
@@ -1070,10 +1092,170 @@ if (typeof document !== 'undefined') {
       }
       save(STORE.climbReal, climbReal);
       renderClimbList();
+      if (climbId && !$('climbIntro').hidden) { openClimbIntro(climbId); $('ciLoadMsg').hidden = false; $('ciLoadMsg').className = box.className; $('ciLoadMsg').textContent = box.textContent; }
     } catch (err) {
       box.className = 'notice notice-warn';
       box.textContent = err.message;
+      if (!$('climbIntro').hidden) { $('ciLoadMsg').hidden = false; $('ciLoadMsg').className = box.className; $('ciLoadMsg').textContent = err.message; }
     }
+  }
+
+  // --- Pass-Startseite ---------------------------------------------------------
+  let introId = null;
+  let introView = null;
+  let introRaf = null;
+
+  function openClimbIntro(id) {
+    const c = climbById(id);
+    if (!c) return;
+    cancelAnimationFrame(introRaf);
+    introId = id;
+    const lvl = difficultyLevel(c);
+    const f = c.real ? c.stats : c;
+    $('ciName').textContent = c.name;
+    $('ciFrom').textContent = c.custom ? 'Eigene Strecke' : `ab ${c.from}, ${f.startAlt} → ${f.summitAlt} m` + (c.region ? `, ${c.region}` : '');
+    $('ciLevel').textContent = DIFFICULTY[lvl];
+    $('ciLevel').className = `cl-level cl-level-${lvl}`;
+    $('ciFacts').innerHTML = [[fmt1(f.lengthKm), 'km'], [fmtInt(f.gain), 'Hm'], [fmt1(f.avg), 'Ø %'], [fmt1(f.max), 'max. %']]
+      .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    $('ciText').textContent = c.text || '';
+    const times = myMedalTimes(c);
+    $('ciMedals').innerHTML = times.map((m) => `<div class="ci-medal">${medalDot(m.id)}<b>${formatDuration(m.seconds)}</b><span>${m.name} (${Math.round(settings.ftp * m.factor)} W)</span></div>`).join('');
+    const best = profile.climbs && profile.climbs[id];
+    $('ciBest').textContent = best ? `Deine Bestzeit: ${formatDuration(best.best)}, ${best.count}× gefahren. Du fährst gegen deine Bestzeit.` : 'Noch nie gefahren. Hol dir den ersten Stempel!';
+    const svReady = Boolean(c.route && settings.svKey);
+    $('ciData').innerHTML = (c.real
+      ? (c.realSource === 'osm' ? 'Echte Strecke: Route © OpenStreetMap-Mitwirkende, Höhen Copernicus-DEM über Open-Meteo.' : 'Echte Strecke aus deiner GPX-Datei.')
+      : 'Länge, Höhenmeter und Steigungen sind echt, der Verlauf ist angenähert. Lade die echte Strecke für das exakte Profil.') +
+      '<br>' + (svReady ? `Street View bereit, ca. ${Math.ceil(c.profile.length / settings.svSpacing)} Bilder pro Fahrt.`
+        : c.route ? 'Für Street View fehlt noch der Google-Schlüssel (Optionen).' : 'Street View braucht die echte Strecke.');
+    $('ciRealBtn').textContent = c.real ? 'Strecke neu laden' : 'Echte Strecke laden';
+    $('ciRealBtn').hidden = !c.geo;
+    $('ciGpxBtn').textContent = c.real && c.realSource !== 'osm' ? 'GPX ersetzen' : 'GPX laden';
+    $('ciLoadMsg').hidden = true;
+    $('climbIntro').hidden = false;
+    requestAnimationFrame(() => {
+      drawProfileChart($('ciProfile'), c);
+      introView = createRideView($('ciCanvas'), c);
+      introView.resize();
+      const t0 = performance.now();
+      const spin = (now) => {
+        if ($('climbIntro').hidden) return;
+        // Vorschau: langsam die ersten Kilometer hinauf
+        const d = ((now - t0) / 1000) * 9 % Math.max(500, c.profile.length);
+        introView.render(d, 32, 80, 1 / 60);
+        introRaf = requestAnimationFrame(spin);
+      };
+      introRaf = requestAnimationFrame(spin);
+    });
+  }
+
+  function closeClimbIntro() {
+    $('climbIntro').hidden = true;
+    cancelAnimationFrame(introRaf);
+    introView = null;
+  }
+
+  async function loadRealFor(id) {
+    const data = allClimbData().find((c) => c.id === id);
+    const box = $('ciLoadMsg');
+    box.hidden = false;
+    box.className = 'notice';
+    box.textContent = 'Lade Strecke und Höhen … (dauert ein paar Sekunden)';
+    $('ciRealBtn').disabled = true;
+    try {
+      const res = await loadRealRoute(data, (url, o) => fetch(url, o), (m) => log(`Echte Strecke ${data.name}: ${m}`));
+      const st = profileStats(res.profile);
+      const lenDiff = Math.abs(st.lengthKm - data.lengthKm) / data.lengthKm;
+      const gainDiff = Math.abs(st.gain - data.gain) / data.gain;
+      climbReal[id] = {
+        grades: res.profile.grades, startAlt: res.profile.pts[0].alt,
+        lastStep: res.profile.length - (res.profile.grades.length - 1) * PROFILE_STEP_M, route: res.route, source: 'osm',
+      };
+      save(STORE.climbReal, climbReal);
+      const odd = lenDiff > 0.25 || gainDiff > 0.25;
+      box.className = `notice ${odd ? 'notice-warn' : 'notice-ok'}`;
+      box.textContent = `Echte Strecke geladen: ${fmt1(st.lengthKm)} km, ${fmtInt(st.gain)} Hm, max. ${fmt1(st.max)} %.` +
+        (odd ? ` Achtung: weicht deutlich von den Passdaten ab (${fmt1(data.lengthKm)} km, ${fmtInt(data.gain)} Hm). Lade besser eine GPX-Datei.` : '');
+      log(`Echte Strecke ${data.name}: ${fmt1(st.lengthKm)} km, ${fmtInt(st.gain)} Hm, ${res.route.length} Streckenpunkte`);
+      openClimbIntro(id);
+      $('ciLoadMsg').hidden = false;
+      $('ciLoadMsg').className = box.className;
+      $('ciLoadMsg').textContent = box.textContent;
+      renderClimbList();
+    } catch (err) {
+      box.className = 'notice notice-warn';
+      box.textContent = `Laden fehlgeschlagen: ${err.message} Du kannst stattdessen eine GPX-Datei laden.`;
+      log(`Echte Strecke ${data.name}: FEHLER ${err.message}`);
+    } finally {
+      $('ciRealBtn').disabled = false;
+    }
+  }
+
+  // --- Street View während der Fahrt ---------------------------------------------
+  function svAvailable() { return Boolean(cl && cl.climb.route && settings.svKey); }
+  function svStart() {
+    if (!svAvailable() || cl.sv) return;
+    const layer = $('svLayer');
+    layer.hidden = false;
+    cl.sv = createStreetViewPlayer(layer, cl.climb, settings.svKey, {
+      spacing: settings.svSpacing, maxFrames: settings.svMax,
+      onCount: (n) => { cl && (cl.svCount = n); if (n === settings.svMax) { toast('Bildlimit für diese Fahrt erreicht. Weiter mit der gezeichneten Ansicht.'); svStop(); } },
+      onFail: () => { toast('Street View liefert keine Bilder. Prüfe den Google-Schlüssel. Weiter mit der gezeichneten Ansicht.', 6000); log('Street View: mehrere Bilder in Folge fehlgeschlagen.'); svStop(); },
+    });
+    log(`Street View an: Abstand ${settings.svSpacing} m, ca. ${cl.sv.estimate} Bilder für die ganze Strecke.`);
+    $('clViewBtn').textContent = 'Gezeichnet';
+  }
+  function svStop() {
+    if (!cl || !cl.sv) return;
+    cl.sv.stop();
+    cl.sv = null;
+    $('svLayer').hidden = true;
+    $('clViewBtn').textContent = 'Street View';
+  }
+  function toggleClimbView() {
+    if (!cl) return;
+    if (cl.sv) { svStop(); settings.climbView = 'drawn'; } else { svStart(); settings.climbView = 'sv'; }
+    save(STORE.settings, settings);
+  }
+
+  async function testStreetView() {
+    const out = $('svTestOut');
+    out.hidden = false;
+    if (!settings.svKey) { out.textContent = 'Bitte zuerst den Schlüssel eintragen.'; return; }
+    out.textContent = 'Lade ein Testbild vom Klausenpass …';
+    const q = new URLSearchParams({ size: '640x360', location: '46.8685,8.8555', heading: '250', pitch: '5', fov: '85', radius: '200', source: 'outdoor', return_error_code: 'true', key: settings.svKey });
+    const img = new Image();
+    img.alt = 'Testbild Street View';
+    img.onload = () => { out.textContent = 'Der Schlüssel funktioniert.'; out.appendChild(img); };
+    img.onerror = () => { out.textContent = 'Kein Bild erhalten. Ist die «Street View Static API» im Google-Projekt aktiviert und der Schlüssel für diese Seite freigegeben?'; };
+    img.src = `${SV_URL}?${q.toString()}`;
+  }
+
+  // --- Tempo gegen Medaillen und Bestzeit --------------------------------------------
+  function paceText() {
+    if (!cl || cl.dist < 200) return '';
+    const best = profile.climbs && profile.climbs[cl.climb.id];
+    if (best && best.splits && best.splits.length > 1) {
+      const ghost = ghostTimeAt(best.splits, cl.dist);
+      if (ghost !== null) {
+        const diff = cl.t - ghost;
+        return diff <= 0 ? `${formatDuration(-diff)} vor deiner Bestzeit` : `${formatDuration(diff)} hinter deiner Bestzeit`;
+      }
+    }
+    for (const m of MEDALS) {
+      const pace = paceTimeAt(cl.climb, cl.dist, settings.ftp * m.factor, settings.mass, settings.crr, settings.cw);
+      if (cl.t <= pace) return `Auf ${m.name}kurs, ${formatDuration(pace - cl.t)} Vorsprung`;
+    }
+    const b = paceTimeAt(cl.climb, cl.dist, settings.ftp * MEDALS[2].factor, settings.mass, settings.crr, settings.cw);
+    return `${formatDuration(cl.t - b)} hinter Bronze`;
+  }
+  // Bestzeit-Zwischenzeiten alle 500 m → Zeit des «Geistes» an Distanz d
+  function ghostTimeAt(splits, d) {
+    const i = Math.floor(d / 500);
+    if (i + 1 >= splits.length) return null;
+    const f = (d - i * 500) / 500;
+    return splits[i] + (splits[i + 1] - splits[i]) * f;
   }
 
   function startClimb(id) {
@@ -1083,9 +1265,11 @@ if (typeof document !== 'undefined') {
     const climb = climbById(id);
     if (!climb) return;
     if (mode) stopResistance(true);
+    closeClimbIntro();
     cl = {
       climb, dist: 0, t: 0, v: 0, grade: climb.profile.grades[0], lastTick: performance.now(),
       view: createRideView($('climbCanvas'), climb), raf: null, msgUntil: 0, lastKm: 0, frameT: performance.now(),
+      splits: [0], sv: null, svCount: 0, kmStartT: 0,
     };
     if (!ride) { ride = newRide(); log('Fahrt gestartet (Pass).'); }
     log(`Pass-Fahrt gestartet: ${climb.name} ab ${climb.from} (${climb.real ? 'echtes Profil' : 'angenähertes Profil'}).`);
@@ -1094,6 +1278,9 @@ if (typeof document !== 'undefined') {
     renderControls();
     $('clName').textContent = climb.custom ? climb.name : `${climb.name} ab ${climb.from}`;
     $('climbMap').hidden = !climb.route;
+    $('clViewBtn').hidden = !(climb.route && settings.svKey);
+    $('clPace').hidden = true;
+    if (settings.climbView === 'sv') svStart();
     climbMessage(`Los geht's${climb.custom ? '' : ` in ${climb.from}`}! ${fmt1(climb.stats.lengthKm)} km, ${fmtInt(climb.stats.gain)} Hm`, 5000);
     keepAwake();
     (async () => {
@@ -1126,8 +1313,15 @@ if (typeof document !== 'undefined') {
     // Trägheit: Tempo folgt der Leistung weich, ohne Treten rollt man bergauf schnell aus
     cl.v += (target - cl.v) * Math.min(1, dt * (target > cl.v ? 0.8 : 1.5));
     if (cl.v < 0.05) cl.v = 0;
+    const before = cl.dist;
     cl.dist = Math.min(prof.length, cl.dist + cl.v * dt);
     if (cl.v > 0.2) cl.t += dt;
+    while (cl.splits.length * 500 <= cl.dist && cl.splits.length * 500 > before - 0.001) {
+      // Zeit linear auf die 500-m-Marke interpolieren
+      const mark = cl.splits.length * 500;
+      const f = cl.dist > before ? (mark - before) / (cl.dist - before) : 1;
+      cl.splits.push(cl.t - dt * (1 - f));
+    }
     cl.lastTick = now;
     sendClimbGrade();
     // Meldungen: Kilometer, Wegmarken, Steigungswechsel
@@ -1135,7 +1329,9 @@ if (typeof document !== 'undefined') {
     if (km > cl.lastKm) {
       cl.lastKm = km;
       const togo = (prof.length - cl.dist) / 1000;
-      if (togo > 0.3) climbMessage(`Kilometer ${km}: noch ${fmt1(togo)} km, ${fmtInt(altAt(prof, prof.length) - altAt(prof, cl.dist))} Hm`);
+      const kmTime = cl.t - cl.kmStartT;
+      cl.kmStartT = cl.t;
+      if (togo > 0.3) climbMessage(`Kilometer ${km} in ${formatDuration(kmTime)}. Nächster km Ø ${fmt1(gradeAhead(prof, cl.dist, 1000))} %, noch ${fmtInt(altAt(prof, prof.length) - altAt(prof, cl.dist))} Hm`);
       buzz(40);
     }
     for (const lm of cl.climb.landmarks || []) {
@@ -1157,11 +1353,32 @@ if (typeof document !== 'undefined') {
     $('clAlt').textContent = fmtInt(altAt(prof, cl.dist));
     $('clSpeed').textContent = fmt1(cl.v * 3.6);
     $('clNext').textContent = fmt1(gradeAhead(prof, cl.dist, 500));
+    const pt = paceText();
+    $('clPace').hidden = !pt;
+    $('clPace').textContent = pt;
     drawClimbProfile();
     drawClimbMap();
   }
 
-  function drawClimbProfile() { if (cl) drawProfileChart($('climbProfile'), cl.climb, cl.dist); }
+  function drawClimbProfile() {
+    if (!cl) return;
+    drawProfileChart($('climbProfile'), cl.climb, cl.dist);
+    const best = profile.climbs && profile.climbs[cl.climb.id];
+    if (best && best.splits && best.splits.length > 1) {
+      // Position der Bestzeit zur aktuellen Fahrzeit
+      let gd = null;
+      for (let i = 1; i < best.splits.length; i++) {
+        if (best.splits[i] >= cl.t) { const a = best.splits[i - 1]; const b = best.splits[i]; gd = (i - 1) * 500 + ((cl.t - a) / Math.max(0.1, b - a)) * 500; break; }
+      }
+      if (gd === null) gd = cl.climb.profile.length;
+      const cv = $('climbProfile');
+      const ctx = cv.getContext('2d');
+      const w = cv.clientWidth;
+      const x = (Math.min(gd, cl.climb.profile.length) / cl.climb.profile.length) * w;
+      ctx.strokeStyle = '#3fc1c9'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x, cv.clientHeight - 2); ctx.stroke();
+    }
+  }
 
   function drawClimbMap() {
     if (!cl || !cl.climb.route) return;
@@ -1198,7 +1415,9 @@ if (typeof document !== 'undefined') {
     const d = Math.min(cl.climb.profile.length, cl.dist + cl.v * ahead);
     const dt = Math.min(0.1, (now - cl.frameT) / 1000);
     cl.frameT = now;
-    if (!$('panel-climb').hidden && document.visibilityState === 'visible') cl.view.render(d, cl.v * 3.6, live.cadence, dt);
+    if (!$('panel-climb').hidden && document.visibilityState === 'visible') {
+      if (cl.sv) cl.sv.update(d, cl.grade); else cl.view.render(d, cl.v * 3.6, live.cadence, dt);
+    }
     cl.raf = requestAnimationFrame(climbFrame);
   }
 
@@ -1212,7 +1431,14 @@ if (typeof document !== 'undefined') {
   function finishClimb(completed) {
     if (!cl) return;
     const c = cl.climb;
-    const result = { id: c.id, name: c.name, from: c.from, completed, seconds: cl.t, distance: cl.dist, length: c.profile.length };
+    let medal = null;
+    if (completed) { const m = medalFor(cl.t, myMedalTimes(c)); medal = m ? m.id : null; }
+    const result = {
+      id: c.id, name: c.name, from: c.from, completed, seconds: cl.t, distance: cl.dist, length: c.profile.length,
+      medal, splits: completed ? cl.splits.map((t) => Math.round(t * 10) / 10) : null, svFrames: cl.svCount,
+    };
+    if (cl.svCount) log(`Street View: ${cl.svCount} Bilder in dieser Fahrt.`);
+    svStop();
     if (ride) ride.climb = result;
     log(`Pass-Fahrt ${completed ? 'geschafft' : 'beendet'}: ${c.name}, ${formatDuration(cl.t)}, ${fmt1(cl.dist / 1000)} km.`);
     cancelAnimationFrame(cl.raf);
@@ -1590,12 +1816,7 @@ if (typeof document !== 'undefined') {
       : `${Math.round(mins)} von ${settings.weekGoal} Minuten diese Woche. Noch ${Math.ceil(settings.weekGoal - mins)} Minuten für deine Serie (${streak} ${streak === 1 ? 'Woche' : 'Wochen'}).`;
 
     $('badgeGrid').innerHTML = BADGES.map((b) => badgeHtml(b, !profile.badges[b.id])).join('');
-    const done = Object.entries(profile.climbs || {});
-    $('conqueredList').innerHTML = done.length
-      ? done.sort((a, b) => (b[1].last || '').localeCompare(a[1].last || '')).map(([, v]) =>
-        `<li><div class="h-top"><span>${escapeHtml(v.name)}</span><span class="h-hm">${formatDuration(v.best)}</span></div>` +
-        `<div class="h-meta">${v.count}× gefahren, zuletzt am ${new Date(v.last).toLocaleDateString('de-CH')}</div></li>`).join('')
-      : '<li>Noch kein Pass bezwungen. Unter «Pässe» findest du 13 Anstiege von leicht bis sehr schwer.</li>';
+    $('stampGrid').innerHTML = allClimbData().map((c) => stampHtml(c, (profile.climbs || {})[c.id])).join('');
 
     const info = levelInfo(profile.totalHm);
     $('passList').innerHTML = PASSES.map((p, i) => {
@@ -1613,6 +1834,15 @@ if (typeof document !== 'undefined') {
     }).join('') : '<li>Noch keine Fahrten. Deine erste Fahrt bringt dir das erste Abzeichen.</li>';
   }
 
+  function stampHtml(c, rec) {
+    const name = escapeHtml(c.name.replace(/\s*\(.*\)/, ''));
+    if (!rec) return `<div class="stamp"><div><b>${name}</b><span>noch offen</span></div></div>`;
+    const m = MEDALS.find((x) => x.id === rec.medal);
+    const color = m ? m.color : '#3fc1c9';
+    const date = new Date(rec.first || rec.last).toLocaleDateString('de-CH');
+    return `<div class="stamp is-done" style="--stamp:${color}"><div><b>${name}</b><span>${date}</span><span>${formatDuration(rec.best)}${m ? `, ${m.name}` : ''}</span></div></div>`;
+  }
+
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
   // =========================================================================
@@ -1621,12 +1851,14 @@ if (typeof document !== 'undefined') {
   const FIELDS = [
     ['setFtp', 'ftp', 50, 500], ['setMass', 'mass', 30, 200], ['setTrainerMass', 'trainerMass', 30, 200],
     ['setDifficulty', 'difficulty', 0, 100], ['setWeekGoal', 'weekGoal', 15, 1200],
-    ['setCrr', 'crr', 0.001, 0.0255], ['setCw', 'cw', 0.1, 1.5],
+    ['setCrr', 'crr', 0.001, 0.0255], ['setCw', 'cw', 0.1, 1.5], ['setSvMax', 'svMax', 100, 3000],
   ];
 
   function fillSettings() {
     for (const [id, key] of FIELDS) $(id).value = settings[key];
     $('setAutoPause').checked = settings.autoPause;
+    $('setSvKey').value = settings.svKey || '';
+    $('setSvSpacing').value = String(settings.svSpacing);
     $('setWakeLock').checked = settings.wakeLock;
   }
 
@@ -1659,6 +1891,8 @@ if (typeof document !== 'undefined') {
       });
     }
     $('setAutoPause').addEventListener('change', (e) => { settings.autoPause = e.target.checked; save(STORE.settings, settings); });
+    $('setSvKey').addEventListener('change', (e) => { settings.svKey = e.target.value.trim(); save(STORE.settings, settings); $('svTestOut').hidden = true; });
+    $('setSvSpacing').addEventListener('change', (e) => { settings.svSpacing = Number(e.target.value) || 25; save(STORE.settings, settings); });
     $('setWakeLock').addEventListener('change', (e) => {
       settings.wakeLock = e.target.checked; save(STORE.settings, settings);
       if (settings.wakeLock) keepAwake(); else releaseAwake();
@@ -1766,6 +2000,13 @@ if (typeof document !== 'undefined') {
   $('calibBtn').addEventListener('click', startCalibration);
   $('clEndBtn').addEventListener('click', (e) => confirmTap(e.target, 'Wirklich beenden?', () => { finishClimb(false); finishRide(); }));
   $('clPauseBtn').addEventListener('click', toggleClimbResistance);
+  $('clViewBtn').addEventListener('click', toggleClimbView);
+  $('ciClose').addEventListener('click', closeClimbIntro);
+  $('climbIntro').addEventListener('click', (e) => { if (e.target.id === 'climbIntro') closeClimbIntro(); });
+  $('ciRideBtn').addEventListener('click', () => { if (introId) startClimb(introId); });
+  $('ciRealBtn').addEventListener('click', () => { if (introId) loadRealFor(introId); });
+  $('ciGpxBtn').addEventListener('click', () => { if (!introId) return; const inp = $('gpxClimbInput'); inp.dataset.climb = introId; inp.click(); });
+  $('svTestBtn').addEventListener('click', testStreetView);
   $('gpxNewInput').addEventListener('change', (e) => { if (e.target.files[0]) importGpx(e.target.files[0], null); e.target.value = ''; });
   $('gpxClimbInput').addEventListener('change', (e) => { if (e.target.files[0]) importGpx(e.target.files[0], e.target.dataset.climb); e.target.value = ''; });
   ui.clearLogBtn.addEventListener('click', clearLog);
@@ -1784,7 +2025,8 @@ if (typeof document !== 'undefined') {
     get state() { return { session, mode, targetWatt, grade, wo: wo && { t: wo.t, paused: wo.paused, id: wo.workout.id }, ride, profile, settings, climbReal }; },
     fastForward(seconds) { if (wo) wo.t += seconds; },
     setRest(v) { demo.rest = v; },
-    climbJump(m) { if (cl) cl.dist = Math.min(cl.climb.profile.length, cl.dist + m); },
+    climbJump(m, secs = 0) { if (cl) { cl.dist = Math.min(cl.climb.profile.length, cl.dist + m); cl.t += secs; while (cl.splits.length * 500 <= cl.dist) cl.splits.push(cl.t); } },
+    get svCount() { return cl ? cl.svCount : -1; },
     get climb() { return cl && { id: cl.climb.id, dist: cl.dist, grade: cl.grade, length: cl.climb.profile.length }; },
     addRideSeconds(s, watts = 200) { if (!ride) ride = newRide(); ride.seconds += s; ride.kJ += (watts * s) / 1000; ride.powerSum += watts * s; ride.km += s * 0.009; },
   };

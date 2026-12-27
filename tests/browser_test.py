@@ -63,7 +63,7 @@ def main():
         page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' and 'fonts.g' not in m.text else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 8 angezeigt', page.inner_text('#appVersion') == '8')
+        check('Version 9 angezeigt', page.inner_text('#appVersion') == '9')
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
 
@@ -185,17 +185,21 @@ def main():
         n = page.locator('.cl-card').count()
         check(f'Mindestens 10 Pässe in der Liste ({n})', n >= 10)
         page.screenshot(path=str(SHOTS / '14_paesse.png'), full_page=True)
-        page.locator('.cl-card', has_text='Klausenpass').locator('.js-ride').click()
+        page.locator('.cl-card', has_text='Klausenpass').click()
+        page.wait_for_timeout(1200)
+        check('Pass-Startseite mit Medaillen', page.is_visible('#climbIntro') and 'Gold' in page.inner_text('#ciMedals'))
+        page.screenshot(path=str(SHOTS / '14b_startseite.png'), full_page=False)
+        page.click('#ciRideBtn')
         page.wait_for_timeout(4500)
         cl = page.evaluate('window.__vt.climb')
         check('Pass-Fahrt Klausen läuft', cl and cl['id'] == 'klausen-linthal' and cl['dist'] > 0 and page.evaluate('window.__vt.state.mode') == 'climb')
         page.screenshot(path=str(SHOTS / '15_klausen_start.png'), full_page=False)
-        page.evaluate('window.__vt.climbJump(10200)')
+        page.evaluate('window.__vt.climbJump(10200, 2400)')
         page.wait_for_timeout(2500)
         g = page.evaluate('window.__vt.climb.grade')
         check(f'Urnerboden flach ({g:.1f} %)', g < 3)
         page.screenshot(path=str(SHOTS / '16_urnerboden.png'), full_page=False)
-        page.evaluate('window.__vt.climbJump(4200)')
+        page.evaluate('window.__vt.climbJump(4200, 1200)')
         page.wait_for_timeout(2500)
         g = page.evaluate('window.__vt.climb.grade')
         check(f'Claridenwand steil ({g:.1f} %)', g > 5.5)
@@ -207,11 +211,12 @@ def main():
         check('Steigung der Pass-Fahrt an den Trainer gesendet', 'Set Indoor Bike Simulation Parameters' in log and 'Pass-Fahrt gestartet: Klausenpass' in log)
         page.click('.tabbar-btn[data-go="ride"]')
         page.evaluate('window.__vt.addRideSeconds(3000, 210)')
-        page.evaluate('window.__vt.climbJump(30000)')
+        page.evaluate('window.__vt.climbJump(30000, 3000)')
         page.wait_for_timeout(2500)
         sum_text = page.inner_text('#summary') if page.is_visible('#summary') else ''
         check('Klausenpass bezwungen mit Zeit', 'Klausenpass bezwungen' in sum_text and 'Deine erste Zeit' in sum_text)
         check('Abzeichen «Passhöhe!»', 'Passhöhe!' in sum_text)
+        check('Stempel in der Zusammenfassung', page.is_visible('#sumStamp .stamp'))
         page.screenshot(path=str(SHOTS / '18_pass_geschafft.png'), full_page=False)
         page.click('#sumCloseBtn')
 
@@ -220,13 +225,19 @@ def main():
         page.set_input_files('#gpxNewInput', files=[{'name': 'hausberg.gpx', 'mimeType': 'application/gpx+xml', 'buffer': make_gpx('Hausberg').encode()}])
         page.wait_for_timeout(500)
         check('Eigene GPX-Strecke hinzugefügt', 'hinzugefügt' in page.inner_text('#gpxMsg') and page.locator('.cl-card', has_text='Hausberg').count() == 1)
+        page.locator('.cl-card', has_text='Brünigpass').click()
+        page.wait_for_timeout(600)
         with page.expect_file_chooser() as fc:
-            page.locator('.cl-card', has_text='Brünigpass').locator('.js-gpx').click()
+            page.click('#ciGpxBtn')
         fc.value.set_files(files=[{'name': 'bruenig.gpx', 'mimeType': 'application/gpx+xml', 'buffer': make_gpx('Brünig echt', n=300).encode()}])
-        page.wait_for_timeout(500)
-        check('Echtes Profil beim Brünig', 'Echtes Profil' in page.locator('.cl-card', has_text='Brünigpass').inner_text())
+        page.wait_for_timeout(600)
+        check('Echtes Profil beim Brünig', 'GPX' in page.inner_text('#ciData'))
+        page.click('#ciClose')
+        check('Karte zeigt «Echte Strecke (GPX)»', 'Echte Strecke (GPX)' in page.locator('.cl-card', has_text='Brünigpass').inner_text())
         page.screenshot(path=str(SHOTS / '19_gpx.png'), full_page=False)
-        page.locator('.cl-card', has_text='Hausberg').locator('.js-ride').click()
+        page.locator('.cl-card', has_text='Hausberg').click()
+        page.wait_for_timeout(600)
+        page.click('#ciRideBtn')
         page.wait_for_timeout(3000)
         check('Karte der GPX-Strecke sichtbar', page.is_visible('#climbMap'))
         page.screenshot(path=str(SHOTS / '20_gpx_fahrt.png'), full_page=True)
@@ -234,6 +245,75 @@ def main():
         page.wait_for_timeout(800)
         if page.is_visible('#summary'):
             page.click('#sumCloseBtn')
+
+        # Echte Strecke (Nominatim, OSRM, Open-Meteo nachgebildet) und Street View (Google nachgebildet)
+        import json, io, math
+        from PIL import Image as PImage, ImageDraw
+        K0 = (46.9220, 8.9975); K1 = (46.8685, 8.8555)
+        def fake(route):
+            url = route.request.url
+            if 'nominatim' in url:
+                q = url.split('q=')[1]
+                p = K0 if 'Linthal' in q else K1
+                return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'},
+                                     body=json.dumps([{'lat': str(p[0]), 'lon': str(p[1]), 'display_name': q}]))
+            if 'routed-bike' in url:
+                pts = []
+                for i in range(401):
+                    f = i / 400
+                    pts.append([K0[1] + (K1[1] - K0[1]) * f + math.sin(f * 30) * 0.008, K0[0] + (K1[0] - K0[0]) * f])
+                return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'},
+                                     body=json.dumps({'code': 'Ok', 'routes': [{'distance': 22000, 'geometry': {'coordinates': pts}}]}))
+            if 'open-meteo' in url:
+                lats = [float(x) for x in url.split('latitude=')[1].split('&')[0].split(',')]
+                ele = [662 + (K0[0] - la) / (K0[0] - K1[0]) * 1286 + 40 * math.sin(la * 3000) for la in lats]
+                return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps({'elevation': ele}))
+            if 'maps.googleapis.com' in url:
+                hd = url.split('heading=')[1].split('&')[0]
+                im = PImage.new('RGB', (640, 400), (110, 150, 190))
+                d = ImageDraw.Draw(im)
+                d.polygon([(0, 260), (200, 120), (360, 200), (520, 90), (640, 220), (640, 400), (0, 400)], fill=(70, 110, 70))
+                d.polygon([(250, 400), (310, 210), (330, 210), (390, 400)], fill=(80, 85, 90))
+                d.text((20, 20), f'Testbild Street View, Richtung {hd}', fill=(255, 255, 255))
+                buf = io.BytesIO(); im.save(buf, 'JPEG')
+                return route.fulfill(status=200, content_type='image/jpeg', body=buf.getvalue())
+            return route.continue_()
+        page.route('**/*', fake)
+        page.click('.tabbar-btn[data-go="settings"]')
+        page.fill('#setSvKey', 'TEST-KEY')
+        page.dispatch_event('#setSvKey', 'change')
+        page.click('#svTestBtn')
+        page.wait_for_timeout(800)
+        check('Schlüsseltest zeigt Bild', 'funktioniert' in page.inner_text('#svTestOut'))
+        page.click('.tabbar-btn[data-go="climbs"]')
+        page.locator('.cl-card', has_text='Klausenpass').click()
+        page.wait_for_timeout(500)
+        page.click('#ciRealBtn')
+        page.wait_for_timeout(5000)
+        msg = page.inner_text('#ciLoadMsg')
+        check(f'Echte Strecke geladen ({msg[:50]})', 'Echte Strecke geladen' in msg)
+        check('Street View bereit', 'Street View bereit' in page.inner_text('#ciData'))
+        page.screenshot(path=str(SHOTS / '21_echte_strecke.png'), full_page=False)
+        page.click('#ciRideBtn')
+        page.wait_for_timeout(5000)
+        page.evaluate('window.__vt.climbJump(400, 120)')
+        page.wait_for_timeout(3000)
+        n = page.evaluate('window.__vt.svCount')
+        check(f'Street-View-Bilder werden geladen ({n})', n >= 2 and page.is_visible('#svLayer .sv-img.is-front'))
+        check('Tempo-Anzeige (Bestzeit/Medaille) sichtbar', page.is_visible('#clPace'))
+        page.screenshot(path=str(SHOTS / '22_streetview.png'), full_page=False)
+        page.click('#clViewBtn')
+        page.wait_for_timeout(800)
+        check('Umschalten auf gezeichnete Ansicht', page.is_hidden('#svLayer'))
+        page.click('#clEndBtn'); page.click('#clEndBtn')
+        page.wait_for_timeout(800)
+        if page.is_visible('#summary'):
+            page.click('#sumCloseBtn')
+        page.unroute('**/*')
+        page.click('.tabbar-btn[data-go="progress"]')
+        page.wait_for_timeout(400)
+        check('Stempelheft mit Klausen-Stempel', page.locator('.stamp.is-done').count() >= 1)
+        page.screenshot(path=str(SHOTS / '23_stempel.png'), full_page=True)
 
         # Querformat
         page.set_viewport_size({'width': 852, 'height': 393})

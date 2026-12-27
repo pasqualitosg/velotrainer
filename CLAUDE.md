@@ -65,7 +65,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6** (Root), **8** (Beta).
+- Aktuelle Version: **6** (Root), **9** (Beta).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -92,6 +92,7 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - `game.js` – «Passjagd»: Höhenmeter (= Arbeit / (Masse · g)), Stufen = Schweizer Pässe nach Höhe, Wochenserie (ISO-Wochen, Wochenziel in Minuten), Abzeichen.
 - `climbs.js` – Pass-Fahrten: 13 Schweizer Pässe (Eckdaten aus cols-cyclisme.com u. a.), angenähertes Profil aus Abschnitten (100-m-Raster, exakt auf die Höhenmeter skaliert), FIETS-Schwierigkeit 1–5, GPX-Import (echte Höhen, geglättet) inkl. vereinfachter Strecke für die Karte.
 - `landscape.js` – Fahrtansicht: Pseudo-3D-Strasse (Canvas 2D), folgt dem Höhenprofil (Höhen ×3.2 überhöht), Kehren in steilen Abschnitten, Bäume/Fels/Kühe/Chalets nach Höhe, Ortstafeln, km-Pfosten, Passschild, Ziel. Klausen hat eigene Szenerie (Urnerboden-Weiden, Claridenwand, Chlus).
+- `streetview.js` – «Film» aus Google Street View (Static API) entlang der Strecke: Bild je 15/25/40 m, Blickrichtung entlang der Strasse, Überblenden + langsamer Zoom als Fahrgefühl. Nur mit eigenem Schlüssel des Nutzers (`settings.svKey`, nur im localStorage, nie im Repo). Google-Regeln: nicht vorab laden, nicht speichern → immer nur das nächste Bild, kurz bevor man es erreicht; `return_error_code=true`, bei 6 Fehlern in Folge zurück zur gezeichneten Ansicht; Bildlimit pro Fahrt (`svMax`).
 - `app.js` – UI, Bluetooth, Modi, Workout-Player, Pass-Fahrten, Fahrt-Aufzeichnung, Demo, Speicher. Alle Dateien oben werden vorher als normale `<script>` geladen (globale Funktionen) → **keine doppelten Namen** auf oberster Ebene.
 - `style.css` – Design (Farben: Alpennacht #0f1c26, Fels #172936, Firn #eef3f5, Pass-Signalgelb #f2c200, Gletscher #3fc1c9, Alpenglühen #ff7a59; Schrift Barlow / Barlow Semi Condensed von Google Fonts).
 - Versionsnummer: `?v=N` an **allen Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` gleich halten und bei jeder Änderung erhöhen.
@@ -102,7 +103,9 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - **Steigung:** gesendet wird `effectiveGrade` = Steigung × Schwierigkeit (nur bergauf) × (Gewicht / Trainer-Gewicht); Crr wird ebenfalls mit dem Gewichtsfaktor skaliert. Grund: Über FTMS kann man dem Trainer kein Gewicht schicken; er rechnet mit dem Standardgewicht aus der Tacx-App (ohne Änderung 75 kg Fahrer + 10 kg Velo = 85 kg). Eingabe 0 bis 16 %, gesendet höchstens 20 %.
 - **Kalibrierung:** Spin Down 0x13 0x01 (Feature meldet Spin Down). Antwort enthält Ziel-Tempobereich; Status 0x14: 01 angefordert, 04 aufhören zu treten, 02 Erfolg, 03 Fehler. Am echten Flux 2 ungetestet – lehnt er ab, Hinweis auf Tacx-App.
 - **Workout:** ERG mit Zielwatt aus dem Workout (Obergrenze 700 W statt 400 W), Freifahrt-Abschnitte = Simulation flach. Auto-Pause nach 4 s ohne Kadenz. Pause = 40 % FTP. Intensität 50–150 %. Bei Verbindungsabbruch wird pausiert, nach Wiederverbinden weitergesteuert.
-- **Pass-Fahrt (`'climb'`):** virtuelles Tempo aus gemessener Leistung + Physik (Gewicht, Crr, Cw; Tremola-Pflaster Crr 0.008), Distanz läuft mit, Steigung wird über ±15 m geglättet und per Simulation (0x11) gesendet (inkl. Gewichtskorrektur/Schwierigkeit). Ohne Treten rollt man bergauf schnell aus. Ziel erreicht → Bestzeit in `profile.climbs`, Pass-Abzeichen. «Widerstand aus» pausiert nur den Widerstand.
+- **Pass-Startseite:** Antippen eines Passes öffnet eine Startseite mit animierter Vorschau, Profil, persönlichen Medaillenzeiten (Gold/Silber/Bronze = gleichmässig mit 85/75/65 % der FTP, Physik mit eigenem Gewicht), Bestzeit, Datenquelle, Knöpfen «Losfahren», «Echte Strecke laden», «GPX laden».
+- **Echte Strecke laden** (`loadRealRoute` in climbs.js, läuft im Browser des Handys): Nominatim-Suche für Start und Passhöhe (Treffer nur innerhalb 12 km der hinterlegten Koordinaten, sonst die hinterlegten), Velo-Route von routing.openstreetmap.de (FOSSGIS-OSRM, Gotthard mit Zwischenziel «Tremola»), Höhen alle 50 m von api.open-meteo.com (Copernicus-DEM, max. 100 Punkte pro Anfrage). Ergebnis wie GPX in `vt.climbreal` (`source: 'osm'`), Strecke alle ca. 15 m für Street View. Abweichung > 25 % zu den Passdaten → Warnung. Live noch ungetestet (aus der Entwicklungsumgebung nicht erreichbar), im Test nachgebildet.
+- **Pass-Fahrt (`'climb'`):** virtuelles Tempo aus gemessener Leistung + Physik (Gewicht, Crr, Cw; Tremola-Pflaster Crr 0.008), Distanz läuft mit, Steigung wird über ±15 m geglättet und per Simulation (0x11) gesendet (inkl. Gewichtskorrektur/Schwierigkeit). Ohne Treten rollt man bergauf schnell aus. Ziel erreicht → Bestzeit, beste Medaille und Zwischenzeiten (alle 500 m) in `profile.climbs`, Stempel im Stempelheft, Pass-Abzeichen. Während der Fahrt: Abstand zur Bestzeit («Geist», auch als Linie im Profil) bzw. zum Medaillenkurs, km-Zeiten. «Widerstand aus» pausiert nur den Widerstand.
 - **Rampentest:** 5 Min. 100 W, dann +20 W/Min. ab 120 W. Ende per Knopf oder automatisch, wenn die Kadenz 6 s unter 35 U/min liegt. FTP = 75 % der besten 60-s-Leistung, Übernahme per Knopf.
 
 ### Fahrt und Spiel
@@ -113,6 +116,6 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - Echte Höhendaten: Google Maps liefert Höhen nur über die kostenpflichtige Elevation API mit eigenem Schlüssel → stattdessen GPX-Import (swisstopo map.geo.admin.ch, Komoot, Bikemap). Später möglich: Höhen direkt im Handy-Browser von einer offenen Quelle laden.
 
 ## Tests
-- `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX (30 Tests).
-- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen, GPX-Import (32 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
+- `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX, echte Strecke (nachgebildete Dienste), Medaillen, Street-View-URLs (36 Tests).
+- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft (42 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
 - `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).

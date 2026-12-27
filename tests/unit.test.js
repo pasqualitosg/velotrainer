@@ -5,10 +5,18 @@ const f = require('../beta/ftms.js');
 const w = require('../beta/workouts.js');
 const g = require('../beta/game.js');
 const c = require('../beta/climbs.js');
+global.haversine = c.haversine;            // streetview.js nutzt haversine aus climbs.js
+const sv = require('../beta/streetview.js');
 
 let passed = 0;
+const pending = [];
 function test(name, fn) {
-  try { fn(); passed++; } catch (err) { console.error(`✗ ${name}\n  ${err.message}`); process.exitCode = 1; }
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') {
+      pending.push(r.then(() => { passed++; }, (err) => { console.error(`✗ ${name}\n  ${err.message}`); process.exitCode = 1; }));
+    } else passed++;
+  } catch (err) { console.error(`✗ ${name}\n  ${err.message}`); process.exitCode = 1; }
 }
 const dv = (...bytes) => new DataView(Uint8Array.from(bytes).buffer);
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
@@ -213,4 +221,79 @@ test('Pass bezwungen: Bestzeit und Abzeichen', () => {
   assert.ok(r2.climbResult.newBest); assert.equal(r2.profile.climbs['klausen-linthal'].best, 3700);
 });
 
-console.log(`${passed} Tests bestanden${process.exitCode ? ', es gibt Fehler' : ''}.`);
+// --- Echte Strecke, Medaillen, Street View ---------------------------------------------
+test('Strecke gleichmässig abtasten', () => {
+  const r = c.resampleRoute([[46.9, 9], [46.91, 9], [46.91, 9.01]], 50);
+  assert.ok(Math.abs(r.total - 1872) < 5);
+  for (let i = 1; i < r.points.length - 1; i++) near(r.points[i].d - r.points[i - 1].d, 50, 0.01);
+});
+test('Ortssuche: nur Treffer in der Nähe', () => {
+  const exp = { lat: 46.8685, lon: 8.8555 };
+  assert.ok(c.pickGeoResult([{ lat: '47.5', lon: '8.5' }], exp).fallback);
+  const hit = c.pickGeoResult([{ lat: '47.5', lon: '8.5' }, { lat: '46.869', lon: '8.856', display_name: 'Klausenpass' }], exp);
+  assert.ok(!hit.fallback && hit.name === 'Klausenpass');
+});
+test('Alle Pässe haben Start- und Gipfelkoordinaten', () => {
+  for (const d of c.CLIMB_DATA) {
+    assert.ok(d.geo && d.geo.start.q && d.geo.summit.q, d.id);
+    const air = c.haversine(d.geo.start.lat, d.geo.start.lon, d.geo.summit.lat, d.geo.summit.lon) / 1000;
+    assert.ok(air > 1.5 && air < d.lengthKm * 1.05, `${d.id}: Luftlinie ${air.toFixed(1)} km`);
+  }
+});
+test('Echte Strecke laden (mit nachgebildeten Diensten)', async () => {
+  const k = c.CLIMB_DATA.find((x) => x.id === 'klausen-linthal');
+  const calls = [];
+  const fakeFetch = async (url) => {
+    calls.push(url);
+    if (url.includes('nominatim')) {
+      const q = decodeURIComponent(url.split('q=')[1]);
+      const p = q === 'Linthal' ? k.geo.start : k.geo.summit;
+      return { ok: true, json: async () => [{ lat: String(p.lat), lon: String(p.lon), display_name: q }] };
+    }
+    if (url.includes('routed-bike')) {
+      const pts = [];
+      for (let i = 0; i <= 200; i++) {
+        const f = i / 200;
+        pts.push([k.geo.start.lon + (k.geo.summit.lon - k.geo.start.lon) * f + Math.sin(f * 40) * 0.01, k.geo.start.lat + (k.geo.summit.lat - k.geo.start.lat) * f]);
+      }
+      return { ok: true, json: async () => ({ code: 'Ok', routes: [{ distance: 22000, geometry: { coordinates: pts } }] }) };
+    }
+    if (url.includes('open-meteo')) {
+      const lats = url.split('latitude=')[1].split('&')[0].split(',').map(Number);
+      const ele = lats.map((la) => 662 + ((k.geo.start.lat - la) / (k.geo.start.lat - k.geo.summit.lat)) * 1286);
+      return { ok: true, json: async () => ({ elevation: ele }) };
+    }
+    return { ok: false, status: 404 };
+  };
+  const orig = setTimeout;
+  global.setTimeout = (fn) => orig(fn, 0); // Wartezeit für Nominatim im Test überspringen
+  try {
+    const res = await c.loadRealRoute(k, fakeFetch);
+    const st = c.profileStats(res.profile);
+    assert.ok(st.lengthKm > 10, `Länge ${st.lengthKm}`);
+    assert.ok(Math.abs(st.summitAlt - 1948) < 30, `Gipfel ${st.summitAlt}`);
+    assert.ok(res.route.length > 100);
+    assert.ok(calls.some((u) => u.includes('routed-bike')) && calls.filter((u) => u.includes('open-meteo')).length >= 2);
+  } finally { global.setTimeout = orig; }
+});
+test('Medaillen: Gold schneller als Bronze, Zuordnung', () => {
+  const k = c.climbWithProfile(c.CLIMB_DATA.find((x) => x.id === 'bruenig-meiringen'));
+  const t = c.medalTimes(k, 200, 90);
+  assert.ok(t[0].seconds < t[1].seconds && t[1].seconds < t[2].seconds);
+  assert.equal(c.medalFor(t[0].seconds - 1, t).id, 'gold');
+  assert.equal(c.medalFor(t[2].seconds - 1, t).id, 'bronze');
+  assert.equal(c.medalFor(t[2].seconds + 60, t), null);
+  near(c.paceTimeAt(k, k.profile.length, 200 * 0.85, 90), t[0].seconds, 1);
+});
+test('Street View: Blickrichtung und Bild-URL', () => {
+  near(sv.svBearing(46.9, 9, 47.0, 9), 0, 0.01);
+  near(sv.svBearing(46.9, 9, 46.9, 9.1), 90, 0.1);
+  const pts = sv.svPrepareRoute([[46.9, 9], [46.91, 9], [46.91, 9.01]], 2000);
+  near(pts[pts.length - 1].d, 2000, 0.01);
+  const f = sv.svFrameUrl(pts, 100, 'KEY123', { grade: 8 });
+  assert.ok(f.url.startsWith('https://maps.googleapis.com/maps/api/streetview?'));
+  assert.ok(f.url.includes('key=KEY123') && f.url.includes('return_error_code=true') && f.url.includes('source=outdoor'));
+  near(f.heading, 0, 1);
+});
+
+Promise.all(pending).then(() => console.log(`${passed} Tests bestanden${process.exitCode ? ', es gibt Fehler' : ''}.`));

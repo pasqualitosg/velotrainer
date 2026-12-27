@@ -142,8 +142,12 @@ const BADGES = [
     check: (r) => r.seconds >= 600 && r.startHour < 7 },
   { id: 'erster-pass', name: 'Passhöhe!', text: 'Den ersten Pass in der App bezwungen', symbol: '⛰',
     check: (r) => Boolean(r.climb && r.climb.completed) },
-  { id: 'drei-paesse', name: 'Pässesammler', text: 'Drei verschiedene Pässe bezwungen', symbol: '3P',
+  { id: 'drei-paesse', name: 'Drei Pässe', text: 'Drei verschiedene Pässe bezwungen', symbol: '3P',
     check: (r, p) => Object.keys(p.climbs || {}).length >= 3 },
+  { id: 'gold-am-berg', name: 'Gold am Berg', text: 'An einem Pass die Goldzeit unterboten', symbol: 'Au',
+    check: (r) => Boolean(r.climb && r.climb.completed && r.climb.medal === 'gold') },
+  { id: 'fuenf-paesse', name: 'Passsammler', text: 'Fünf verschiedene Pässe im Stempelheft', symbol: '5P',
+    check: (r, p) => Object.keys(p.climbs || {}).length >= 5 },
   { id: 'tremola', name: 'Tremola', text: 'Gotthard über das Kopfsteinpflaster der Tremola', symbol: 'G',
     check: (r) => Boolean(r.climb && r.climb.completed && r.climb.id === 'gotthard-airolo') },
   { id: 'dach', name: 'Dach der Schweiz', text: 'Umbrailpass, der höchste Strassenpass der Schweiz', symbol: '2501',
@@ -186,8 +190,16 @@ function evaluateRide(profile, ride, opts = {}) {
     p.climbs = p.climbs || {};
     const prev = p.climbs[ride.climb.id];
     const best = prev ? Math.min(prev.best, ride.climb.seconds) : ride.climb.seconds;
-    climbResult = { prevBest: prev ? prev.best : null, newBest: !prev || ride.climb.seconds < prev.best, count: prev ? prev.count + 1 : 1 };
-    p.climbs[ride.climb.id] = { name: ride.climb.name, best, count: climbResult.count, last: now.toISOString() };
+    const newBest = !prev || ride.climb.seconds < prev.best;
+    climbResult = { prevBest: prev ? prev.best : null, newBest, count: prev ? prev.count + 1 : 1 };
+    const rank = { gold: 3, silber: 2, bronze: 1 };
+    const medal = ride.climb.medal || null;
+    const bestMedal = prev && (rank[prev.medal] || 0) >= (rank[medal] || 0) ? prev.medal || null : medal;
+    p.climbs[ride.climb.id] = {
+      name: ride.climb.name, best, count: climbResult.count, last: now.toISOString(),
+      first: prev ? prev.first || prev.last : now.toISOString(), medal: bestMedal,
+      splits: newBest ? (ride.climb.splits || null) : (prev.splits || null),
+    };
   }
   const wk = isoWeekKey(now);
   p.weeks[wk] = (p.weeks[wk] || 0) + (ride.seconds || 0) / 60;

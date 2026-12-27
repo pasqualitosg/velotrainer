@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header class="top">
@@ -153,11 +153,14 @@
       <div id="panel-climb" class="panel panel-climb" hidden>
         <div class="cl-view">
           <canvas id="climbCanvas" class="cl-canvas"></canvas>
+          <div id="svLayer" class="sv-layer" hidden><span class="sv-credit">Bilder: Google Street View</span></div>
           <div class="cl-hud">
             <div class="cl-grade"><span id="clGrade">0.0</span><small>%</small></div>
             <div class="cl-togo"><b id="clKm">0.0</b> km<br><b id="clHm">0</b> Hm bis oben</div>
           </div>
           <div class="cl-name" id="clName">Pass</div>
+          <div class="cl-pace" id="clPace" hidden></div>
+          <button id="clViewBtn" type="button" class="cl-viewbtn" hidden>Street View</button>
           <div class="cl-msg" id="clMsg" hidden></div>
         </div>
         <canvas id="climbProfile" class="cl-profile" height="70"></canvas>
@@ -223,6 +226,7 @@
       </div>
       <p class="hint hint-left">Fahr echte Schweizer Pässe nach. Der Trainer folgt der Steigung Meter für Meter. Länge, Höhenmeter und Steigungen stammen aus echten Daten. Den genauen Verlauf bekommt ein Pass, sobald du eine GPX-Datei lädst.</p>
       <div id="gpxMsg" class="notice" hidden></div>
+      <div id="climbNext" class="cl-next" hidden></div>
       <div id="climbList" class="climb-list"></div>
       <input id="gpxClimbInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
     </section>
@@ -255,8 +259,9 @@
       <h3>Abzeichen</h3>
       <div id="badgeGrid" class="badges"></div>
 
-      <h3>Bezwungene Pässe</h3>
-      <ul id="conqueredList" class="history"></ul>
+      <h3>Stempelheft</h3>
+      <p class="hint hint-left">Jeder bezwungene Pass gibt einen Stempel, mit deiner besten Medaille.</p>
+      <div id="stampGrid" class="stamps"></div>
 
       <h3>Passjagd-Stufen</h3>
       <ol id="passList" class="passes"></ol>
@@ -300,6 +305,28 @@
           <input id="setWakeLock" type="checkbox">
           <span>Bildschirm bleibt während der Fahrt an</span>
         </label>
+      </div>
+
+      <h3>Street View für Pass-Fahrten</h3>
+      <div class="calib">
+        <p class="hint hint-left">Mit einem eigenen Google-Schlüssel siehst du bei Pass-Fahrten die echten Strassenbilder von Google Street View, im Tempo deiner Fahrt. Die Bilder werden nur während der Fahrt geladen und nicht gespeichert.</p>
+        <label class="field">
+          <span>Google-API-Schlüssel</span>
+          <span class="field-input"><input id="setSvKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" class="input-key"></span>
+        </label>
+        <label class="field">
+          <span>Bildabstand</span>
+          <span class="field-input"><select id="setSvSpacing"><option value="15">15 m (flüssiger)</option><option value="25">25 m</option><option value="40">40 m (sparsamer)</option></select></span>
+        </label>
+        <label class="field">
+          <span>Höchstens pro Fahrt</span>
+          <span class="field-input"><input id="setSvMax" type="number" inputmode="numeric" min="100" max="3000" step="100"> Bilder</span>
+        </label>
+        <div class="debug-actions">
+          <button id="svTestBtn" type="button" class="btn btn-quiet btn-small">Schlüssel testen</button>
+        </div>
+        <div id="svTestOut" class="sv-test" hidden></div>
+        <p class="hint hint-left">Google: 10 000 Bilder pro Monat gratis, danach rund 7 Dollar pro 1000. Eine Klausen-Fahrt mit 25 m Abstand braucht etwa 900 Bilder. Setze in der Google Cloud Console ein Tageslimit, dann kann nichts passieren. Mit Street View gelten die <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Nutzungsbedingungen von Google</a>.</p>
       </div>
 
       <h3>Deine Zonen</h3>
@@ -355,6 +382,35 @@
   <!-- Toast für Abzeichen und Hinweise -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <!-- Pass-Startseite -->
+  <div id="climbIntro" class="overlay" hidden>
+    <div class="sheet sheet-intro" role="dialog" aria-modal="true" aria-labelledby="ciName">
+      <button id="ciClose" type="button" class="sheet-close" aria-label="Schliessen">×</button>
+      <div class="ci-hero">
+        <canvas id="ciCanvas" class="ci-canvas"></canvas>
+        <div class="ci-title">
+          <span id="ciLevel" class="cl-level">mittel</span>
+          <h2 id="ciName">Pass</h2>
+          <div id="ciFrom" class="ci-from"></div>
+        </div>
+      </div>
+      <div id="ciFacts" class="cl-facts"></div>
+      <canvas id="ciProfile" class="ci-profile" height="90"></canvas>
+      <p id="ciText" class="ci-text"></p>
+      <div class="ci-medals" id="ciMedals"></div>
+      <div id="ciBest" class="ci-best"></div>
+      <div id="ciData" class="ci-data"></div>
+      <div id="ciLoadMsg" class="notice" hidden></div>
+      <div class="ci-actions">
+        <button id="ciRideBtn" type="button" class="btn btn-primary btn-wide">Losfahren</button>
+        <div class="ci-actions-row">
+          <button id="ciRealBtn" type="button" class="btn btn-quiet btn-small">Echte Strecke laden</button>
+          <button id="ciGpxBtn" type="button" class="btn btn-quiet btn-small">GPX laden</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Zusammenfassung nach der Fahrt -->
   <div id="summary" class="overlay" hidden>
     <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
@@ -367,16 +423,18 @@
       <div id="sumStats" class="sum-stats"></div>
       <div id="sumFtp" class="sum-ftp" hidden></div>
       <div id="sumClimb" class="sum-ftp" hidden></div>
+      <div id="sumStamp" class="sum-stamp" hidden></div>
       <div id="sumBadges" class="sum-badges"></div>
       <button id="sumCloseBtn" type="button" class="btn btn-primary btn-wide">Weiter</button>
     </div>
   </div>
 
-  <script src="ftms.js?v=8"></script>
-  <script src="workouts.js?v=8"></script>
-  <script src="game.js?v=8"></script>
-  <script src="climbs.js?v=8"></script>
-  <script src="landscape.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="ftms.js?v=9"></script>
+  <script src="workouts.js?v=9"></script>
+  <script src="game.js?v=9"></script>
+  <script src="climbs.js?v=9"></script>
+  <script src="landscape.js?v=9"></script>
+  <script src="streetview.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
