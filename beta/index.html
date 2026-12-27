@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f1c26">
   <title>Velotrainer Beta</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -20,6 +23,8 @@
       <span id="status" class="status status-disconnected">Nicht verbunden</span>
     </div>
     <div class="conn">
+      <button id="installBtn" type="button" class="btn btn-quiet" hidden>App installieren</button>
+      <button id="fullBtn" type="button" class="btn btn-quiet desk-only" title="Vollbild (Taste F)">Vollbild</button>
       <button id="demoBtn" type="button" class="btn btn-quiet">Demo</button>
       <button id="connectBtn" type="button" class="btn btn-primary">Verbinden</button>
       <button id="disconnectBtn" type="button" class="btn btn-quiet" hidden>Trennen</button>
@@ -27,11 +32,12 @@
   </header>
 
   <p id="unsupported" class="notice notice-warn" hidden>
-    Dieser Browser kann kein Bluetooth. Öffne die App in Chrome auf Android oder Windows.
+    Dieser Browser kann kein Bluetooth. Öffne die App in Chrome oder Edge (Windows, Mac oder Android).
     Mit «Demo» kannst du alles ohne Trainer ausprobieren.
   </p>
 
   <!-- Passjagd: die Stufe als Bergprofil -->
+  <aside class="side">
   <section class="climb" aria-label="Deine Stufe">
     <div class="climb-text">
       <div class="climb-level">Stufe <span id="levelNo">1</span></div>
@@ -91,6 +97,8 @@
     </div>
     <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small">Beenden</button>
   </section>
+    <p class="keys desk-only"><kbd>↑</kbd> <kbd>↓</kbd> Watt oder Steigung, mit <kbd>Shift</kbd> grössere Schritte<br><kbd>Leertaste</kbd> Pause, <kbd>F</kbd> Vollbild, <kbd>1</kbd> bis <kbd>5</kbd> Bereiche</p>
+  </aside>
 
   <main>
     <!-- ===================== Fahren ===================== -->
@@ -429,12 +437,12 @@
     </div>
   </div>
 
-  <script src="ftms.js?v=9"></script>
-  <script src="workouts.js?v=9"></script>
-  <script src="game.js?v=9"></script>
-  <script src="climbs.js?v=9"></script>
-  <script src="landscape.js?v=9"></script>
-  <script src="streetview.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="ftms.js?v=10"></script>
+  <script src="workouts.js?v=10"></script>
+  <script src="game.js?v=10"></script>
+  <script src="climbs.js?v=10"></script>
+  <script src="landscape.js?v=10"></script>
+  <script src="streetview.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js (vorher geladen)
 
@@ -2019,6 +2019,77 @@ if (typeof document !== 'undefined') {
     if (device && device.gatt.connected) { userDisconnect = true; device.gatt.disconnect(); }
   });
   setInterval(tick, 1000);
+
+  // =========================================================================
+  // Laptop: Tastatur, Vollbild, als App installieren
+  // =========================================================================
+  function activeTab() { const t = $$('.tab').find((x) => !x.hidden); return t ? t.dataset.tab : 'ride'; }
+  function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    } catch (err) { toast('Vollbild ist hier nicht möglich.'); }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    $('fullBtn').textContent = document.fullscreenElement ? 'Vollbild aus' : 'Vollbild';
+    if (cl) setTimeout(() => { cl.view.resize(); drawClimbProfile(); }, 150);
+    if (wo) setTimeout(renderWorkout, 150);
+  });
+  $('fullBtn').addEventListener('click', toggleFullscreen);
+
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Leertaste gilt immer als Pause/Start, auch wenn gerade ein Knopf den Fokus hat (Enter klickt weiterhin)
+    const big = e.shiftKey;
+    if (e.key === 'Escape') {
+      if (!$('climbIntro').hidden) { closeClimbIntro(); e.preventDefault(); }
+      else if (!$('summary').hidden) { $('summary').hidden = true; e.preventDefault(); }
+      return;
+    }
+    if (!$('climbIntro').hidden || !$('summary').hidden) return;
+    const tabs = ['ride', 'climbs', 'workouts', 'progress', 'settings'];
+    if (/^[1-5]$/.test(e.key)) { showTab(tabs[Number(e.key) - 1]); e.preventDefault(); return; }
+    if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); return; }
+    if (activeTab() !== 'ride') return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const dir = e.key === 'ArrowUp' ? 1 : -1;
+      if (wo) changeIntensity(dir * 5);
+      else if (cl) return;
+      else if (uiMode === 'erg') changeTarget(dir * (big ? 50 : 10));
+      else changeGrade(dir * (big ? 1 : 0.5));
+      e.preventDefault();
+    } else if (e.key === ' ') {
+      if (wo) pauseWorkout();
+      else if (cl) toggleClimbResistance();
+      else if (mode) stopResistance();
+      else if (canControl()) (uiMode === 'erg' ? startErg() : startSim());
+      e.preventDefault();
+    }
+  });
+
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e;
+    $('installBtn').hidden = false;
+  });
+  $('installBtn').addEventListener('click', async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    const choice = await installEvent.userChoice.catch(() => null);
+    log(`App installieren: ${choice ? choice.outcome : 'abgebrochen'}`);
+    installEvent = null;
+    $('installBtn').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Velotrainer ist installiert. Du findest ihn jetzt bei deinen Apps.'); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').then(
+      () => log('Offline-Modus bereit (Service Worker).'),
+      (err) => log(`Service Worker nicht registriert: ${err.message}`),
+    );
+  }
 
   // Nur für automatische Tests: Zeit im Demo-Modus vorspulen, Pausieren simulieren
   window.__vt = {

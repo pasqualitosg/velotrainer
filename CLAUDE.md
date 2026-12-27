@@ -65,7 +65,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6** (Root), **9** (Beta).
+- Aktuelle Version: **6** (Root), **10** (Beta).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -95,7 +95,9 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - `streetview.js` – «Film» aus Google Street View (Static API) entlang der Strecke: Bild je 15/25/40 m, Blickrichtung entlang der Strasse, Überblenden + langsamer Zoom als Fahrgefühl. Nur mit eigenem Schlüssel des Nutzers (`settings.svKey`, nur im localStorage, nie im Repo). Google-Regeln: nicht vorab laden, nicht speichern → immer nur das nächste Bild, kurz bevor man es erreicht; `return_error_code=true`, bei 6 Fehlern in Folge zurück zur gezeichneten Ansicht; Bildlimit pro Fahrt (`svMax`).
 - `app.js` – UI, Bluetooth, Modi, Workout-Player, Pass-Fahrten, Fahrt-Aufzeichnung, Demo, Speicher. Alle Dateien oben werden vorher als normale `<script>` geladen (globale Funktionen) → **keine doppelten Namen** auf oberster Ebene.
 - `style.css` – Design (Farben: Alpennacht #0f1c26, Fels #172936, Firn #eef3f5, Pass-Signalgelb #f2c200, Gletscher #3fc1c9, Alpenglühen #ff7a59; Schrift Barlow / Barlow Semi Condensed von Google Fonts).
-- Versionsnummer: `?v=N` an **allen Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` gleich halten und bei jeder Änderung erhöhen.
+- Versionsnummer: `?v=N` an **allen Skripten und style.css** in `beta/index.html` + `APP_VERSION` in `beta/app.js` + **`CACHE`-Name und `FILES` in `beta/sw.js`** gleich halten und bei jeder Änderung erhöhen.
+- **Laptop/PWA (ab Version 10):** Ab 1000 px Breite zwei Spalten (links Stufe, Live-Werte, Fahrt und Tastenhilfe; rechts Reiter oben und Inhalt), grössere Fahrtansicht und Diagramme. Tasten: ↑/↓ Watt bzw. Steigung (Shift = grosse Schritte, im Workout Intensität ±5 %), Leertaste = Start/Pause/Widerstand aus (immer, auch wenn ein Knopf den Fokus hat), F = Vollbild, 1–5 = Reiter, Esc = Startseite/Zusammenfassung schliessen. `manifest.webmanifest` + `icons/` + `sw.js` → in Chrome/Edge als App installierbar («App installieren»-Knopf erscheint bei `beforeinstallprompt`). Service Worker: eigene Dateien zuerst aus dem Netz, offline aus dem Speicher; fremde Adressen (Street View, Karten-, Höhendienste) nie gespeichert.
+- Web Bluetooth gibt es in Chrome/Edge auf Windows, Mac, ChromeOS und Android, nicht in Safari/Firefox.
 
 ### Modi (Variable `mode`)
 `null` | `'erg'` | `'sim'` | `'workout'` | `'climb'` | `'calib'`. Nur einer aktiv. «Widerstand aus» = ERG: Ziel auf Minimum / Steigung: flach, danach Stop (0x08 0x01).
@@ -117,5 +119,5 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 
 ## Tests
 - `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX, echte Strecke (nachgebildete Dienste), Medaillen, Street-View-URLs (36 Tests).
-- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft (42 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
+- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft, dazu Laptop-Ansicht 1440×900 (zwei Spalten, Tastatur, Service Worker, Manifest) (50 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
 - `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).

@@ -452,3 +452,66 @@ main { padding: 0 1rem; max-width: 760px; margin: 0 auto; }
 .sum-stamp { display: grid; place-items: center; margin: 0.6rem 0; }
 .sum-stamp .stamp { width: 140px; animation: stampin 0.5s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes stampin { from { transform: scale(2.2) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
+
+/* --- Laptop und grosse Bildschirme ----------------------------------------------------------- */
+.desk-only { display: none; }
+kbd {
+  font-family: var(--text); font-size: 0.78rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 5px;
+  background: var(--rock-2); border: 1px solid var(--line); color: var(--snow);
+}
+.keys { color: var(--mist); font-size: 0.82rem; line-height: 1.9; margin: 0.8rem 1rem 0; }
+
+@media (min-width: 1000px) {
+  .desk-only { display: inline-block; }
+  p.desk-only { display: block; }
+  body {
+    display: grid; padding-bottom: 1.5rem; min-height: 100vh;
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "top top" "side nav" "side main";
+    column-gap: 1.2rem;
+  }
+  .top { grid-area: top; padding: 0.8rem 1.4rem; border-bottom: 1px solid var(--line); }
+  #unsupported { grid-column: 1 / -1; }
+  .side { grid-area: side; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 1rem 0 1rem 1.2rem; }
+  .side .climb, .side .live, .side .ride { margin-left: 0; margin-right: 0; max-width: none; }
+  .side .keys { margin-left: 0; }
+  main { grid-area: main; max-width: 1100px; width: 100%; margin: 0; padding: 0 1.4rem 0 0; }
+  .tabbar {
+    grid-area: nav; position: sticky; top: 0; bottom: auto; left: auto; right: auto; z-index: 15;
+    display: flex; gap: 0.3rem; padding: 0.8rem 1.4rem 0.6rem 0; border-top: 0; background: var(--night);
+  }
+  .tabbar-btn { height: 42px; padding: 0 1.1rem; border-radius: 999px; font-size: 0.95rem; }
+  .tabbar-btn.is-active { background: var(--rock-2); }
+  .tabbar-btn.is-active::before { display: none; }
+  .toast { bottom: 1.5rem; }
+
+  /* Seitenleiste: Leistung gross, Kadenz und Tempo darunter */
+  .live { grid-template-columns: 1fr 1fr; }
+  .live-power { grid-column: 1 / -1; }
+  .live-value { font-size: 3.4rem; }
+  .live-power .live-value { font-size: 5.6rem; }
+  .climb-art { height: 76px; }
+
+  /* Mehr Platz für Bild und Diagramme */
+  .cl-canvas { height: min(64vh, 680px); }
+  .cl-grade { font-size: 3.4rem; }
+  .cl-togo b { font-size: 1.6rem; }
+  .cl-profile { height: 100px; }
+  .wo-chart { height: 200px; }
+  .target-value { font-size: 7rem; }
+  .climb-list, .wo-list { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+  .badges { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .totals { grid-template-columns: repeat(3, 1fr); }
+  .form, .zones, .calib { max-width: 640px; }
+  .sheet-intro { max-width: 620px; }
+  .ci-hero { height: 300px; }
+  .panel-climb { padding: 0.8rem; }
+  .in-workout .climb, .in-climb .climb { display: grid; }
+}
+
+/* Vollbild während der Fahrt: nur Bild und Werte */
+:fullscreen body { background: var(--night); }
+@media (min-width: 1000px) {
+  :fullscreen .cl-canvas { height: calc(100vh - 330px); }
+}
