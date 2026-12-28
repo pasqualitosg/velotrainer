@@ -108,7 +108,7 @@ function weekStreak(weeks, goalMin, now = new Date()) {
 function newProfile() {
   return {
     totalHm: 0, totalKm: 0, totalKj: 0, totalSeconds: 0, rides: 0,
-    workoutsDone: 0, badges: {}, weeks: {}, bestStreak: 0, history: [], climbs: {},
+    workoutsDone: 0, badges: {}, weeks: {}, bestStreak: 0, history: [], climbs: {}, world: {},
   };
 }
 
@@ -152,6 +152,18 @@ const BADGES = [
     check: (r) => Boolean(r.climb && r.climb.completed && r.climb.id === 'gotthard-airolo') },
   { id: 'dach', name: 'Dach der Schweiz', text: 'Umbrailpass, der höchste Strassenpass der Schweiz', symbol: '2501',
     check: (r) => Boolean(r.climb && r.climb.completed && r.climb.id === 'umbrail-santamaria') },
+  { id: 'erste-reise', name: 'Grenzübertritt', text: 'Die erste Etappe der Weltreise geschafft', symbol: '✈',
+    check: (r) => Boolean(r.workout && r.workout.world && r.workout.completed) },
+  { id: 'drei-laender', name: 'Drei Stempel', text: 'Drei Länder im Reisepass', symbol: '3L',
+    check: (r, p) => Object.keys(p.world || {}).length >= 3 },
+  { id: 'weltreise', name: 'Einmal um die Welt', text: 'Alle neun Länder der Weltreise befahren', symbol: '9L',
+    check: (r, p) => Object.keys(p.world || {}).length >= 9 },
+  { id: 'sammler', name: 'Sammelfieber', text: '90 % der Sammelstücke einer Etappe geholt', symbol: '◆',
+    check: (r) => { const w = r.workout && r.workout.completed && r.workout.world; return Boolean(w && w.itemsTotal && w.items >= w.itemsTotal * 0.9); } },
+  { id: 'taktgefuehl', name: 'Taktgefühl', text: '20 goldene Sammelstücke in einer Etappe', symbol: '♪',
+    check: (r) => Boolean(r.workout && r.workout.world && r.workout.world.gold >= 20) },
+  { id: 'dach-der-welt', name: 'Königsetappe', text: 'Nepal, das Dach der Welt, bezwungen', symbol: '8849',
+    check: (r) => Boolean(r.workout && r.workout.completed && r.workout.world && r.workout.id === 'welt-nepal') },
   { id: '100-km', name: 'Hunderter', text: 'Insgesamt 100 km gefahren', symbol: '100',
     check: (r, p) => p.totalKm >= 100 },
   { id: 'serie-3', name: 'Dranbleiben', text: 'Wochenziel 3 Wochen in Folge erreicht', symbol: '3×',
@@ -161,6 +173,19 @@ const BADGES = [
   { id: 'furka', name: 'Furka-Bezwinger', text: 'Alle Pässe bis zur Furka erklommen', symbol: 'F',
     check: (r, p) => levelInfo(p.totalHm).level > PASSES.findIndex((x) => x.name === 'Furkapass') + 1 },
 ];
+
+// Reisepass der Weltreise: ein Eintrag je Land, mit bestem Ergebnis
+function stampPassport(store, id, result, now = new Date()) {
+  const prev = (store || {})[id];
+  return {
+    ...(store || {}),
+    [id]: {
+      count: (prev ? prev.count : 0) + 1, first: prev ? prev.first : now.toISOString(), last: now.toISOString(),
+      items: Math.max(prev ? prev.items : 0, result.items || 0), itemsTotal: result.itemsTotal || 0,
+      gold: Math.max(prev ? prev.gold : 0, result.gold || 0), stars: Math.max(prev ? prev.stars : 0, result.stars || 0),
+    },
+  };
+}
 
 // Bonus für Workout-Sterne: +5 / +10 / +20 % Höhenmeter
 const STAR_BONUS = [0, 0.05, 0.10, 0.20];
@@ -201,6 +226,9 @@ function evaluateRide(profile, ride, opts = {}) {
       splits: newBest ? (ride.climb.splits || null) : (prev.splits || null),
     };
   }
+  if (ride.workout && ride.workout.world && ride.workout.completed) {
+    p.world = stampPassport(p.world, ride.workout.id, { ...ride.workout.world, stars }, now);
+  }
   const wk = isoWeekKey(now);
   p.weeks[wk] = (p.weeks[wk] || 0) + (ride.seconds || 0) / 60;
   const streak = weekStreak(p.weeks, goalMin, now);
@@ -235,6 +263,6 @@ function evaluateRide(profile, ride, opts = {}) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PASSES, BADGES, hmFromWork, levelInfo, isoWeekKey, previousWeekKey, weekStreak,
-    newProfile, evaluateRide, STAR_BONUS,
+    newProfile, evaluateRide, stampPassport, STAR_BONUS,
   };
 }

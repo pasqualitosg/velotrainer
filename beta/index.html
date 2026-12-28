@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header class="top">
@@ -77,7 +77,7 @@
       <canvas id="trendChart" class="trend-chart" height="150"></canvas>
       <div class="trend-legend"><span class="lg-power">Watt</span><span class="lg-cad">Kadenz</span></div>
     </section>
-    <p class="keys desk-only"><kbd>↑</kbd> <kbd>↓</kbd> Watt oder Steigung, mit <kbd>Shift</kbd> grössere Schritte<br><kbd>Leertaste</kbd> Pause, <kbd>F</kbd> Vollbild, <kbd>1</kbd> bis <kbd>5</kbd> Bereiche</p>
+    <p class="keys desk-only"><kbd>↑</kbd> <kbd>↓</kbd> Watt oder Steigung, mit <kbd>Shift</kbd> grössere Schritte<br><kbd>Leertaste</kbd> Pause, <kbd>F</kbd> Vollbild, <kbd>1</kbd> bis <kbd>6</kbd> Bereiche</p>
   </aside>
 
   <!-- Cockpit: Live-Werte und diese Fahrt (Laptop: in der Mitte) -->
@@ -125,6 +125,8 @@
   <main>
     <!-- ===================== Fahren ===================== -->
     <section id="tab-ride" class="tab" data-tab="ride">
+      <button id="worldPromo" type="button" class="w-promo" hidden></button>
+
       <div id="modePicker" class="seg" role="tablist" aria-label="Modus">
         <button type="button" class="seg-btn is-active" data-mode="erg" role="tab">ERG (feste Watt)</button>
         <button type="button" class="seg-btn" data-mode="sim" role="tab">Steigung</button>
@@ -245,6 +247,17 @@
       </div>
     </section>
 
+    <!-- ===================== Weltreise ===================== -->
+    <section id="tab-world" class="tab" data-tab="world" hidden>
+      <h2>Weltreise</h2>
+      <p class="hint hint-left">Neun geführte Fahrten in neun Ländern. Der Trainer steuert die Watt, die Landschaft macht mit: Harte Abschnitte sind Hügel, Geysire oder Wettrennen. Für jedes Land gibt es einen Stempel im Reisepass.</p>
+      <div id="worldList"></div>
+      <div id="postcardBox" hidden>
+        <h3>Deine Postkarten</h3>
+        <div id="postcardGrid" class="w-cards"></div>
+      </div>
+    </section>
+
     <!-- ===================== Pässe ===================== -->
     <section id="tab-climbs" class="tab" data-tab="climbs" hidden>
       <div class="section-head">
@@ -288,6 +301,10 @@
 
       <h3>Abzeichen</h3>
       <div id="badgeGrid" class="badges"></div>
+
+      <h3>Reisepass</h3>
+      <p class="hint hint-left">Ein Stempel für jedes Land, das du auf der Weltreise zu Ende fährst.</p>
+      <div id="passportGrid" class="stamps"></div>
 
       <h3>Stempelheft</h3>
       <p class="hint hint-left">Jeder bezwungene Pass gibt einen Stempel, mit deiner besten Medaille.</p>
@@ -335,6 +352,19 @@
         <label class="field field-check">
           <input id="setWakeLock" type="checkbox">
           <span>Bildschirm bleibt während der Fahrt an</span>
+        </label>
+      </div>
+
+      <h3>Weltreise</h3>
+      <div class="form">
+        <label class="field">
+          <span>Grafik</span>
+          <span class="field-input"><select id="setWorldQuality"><option value="auto">Automatisch</option><option value="hoch">Hoch</option><option value="mittel">Mittel</option><option value="sparsam">Sparsam</option></select></span>
+        </label>
+        <p class="hint hint-left">Ruckelt das Bild, wähle «Sparsam». Die Auflösung passt sich während der Fahrt von selbst an.</p>
+        <label class="field field-check">
+          <input id="setWorldSound" type="checkbox">
+          <span>Klänge während der Weltreise</span>
         </label>
       </div>
 
@@ -404,6 +434,7 @@
 
   <nav class="tabbar" aria-label="Bereiche">
     <button type="button" class="tabbar-btn is-active" data-go="ride">Fahren</button>
+    <button type="button" class="tabbar-btn" data-go="world">Weltreise</button>
     <button type="button" class="tabbar-btn" data-go="climbs">Pässe</button>
     <button type="button" class="tabbar-btn" data-go="workouts">Workouts</button>
     <button type="button" class="tabbar-btn" data-go="progress">Erfolge</button>
@@ -412,6 +443,86 @@
 
   <!-- Toast für Abzeichen und Hinweise -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Weltreise: Startseite einer Fahrt -->
+  <div id="worldIntro" class="overlay" hidden>
+    <div class="sheet sheet-intro w-intro" role="dialog" aria-modal="true" aria-labelledby="wiName">
+      <button id="wiClose" type="button" class="sheet-close" aria-label="Schliessen">×</button>
+      <div class="w-hero">
+        <img id="wiImg" alt="">
+        <div class="ci-title">
+          <h2 id="wiName">Fahrt</h2>
+          <div id="wiSub" class="ci-from"></div>
+        </div>
+      </div>
+      <p id="wiText" class="ci-text"></p>
+      <canvas id="wiChart" class="ci-profile w-chart"></canvas>
+      <div id="wiFacts" class="cl-facts"></div>
+      <ol id="wiStops" class="w-stops"></ol>
+      <div class="w-item"><img id="wiItem" alt=""><p id="wiItemText"></p></div>
+      <fieldset class="w-int">
+        <legend>Wie fühlst du dich heute?</legend>
+        <label><input type="radio" name="wiInt" value="85"><span>Müde<small id="wiW85"></small></span></label>
+        <label><input type="radio" name="wiInt" value="100" checked><span>Normal<small id="wiW100"></small></span></label>
+        <label><input type="radio" name="wiInt" value="107"><span>Stark<small id="wiW107"></small></span></label>
+      </fieldset>
+      <p id="wiFtp" class="hint hint-left w-ftp"></p>
+      <div id="wiBest" class="ci-best"></div>
+      <div class="ci-actions">
+        <button id="wiRideBtn" type="button" class="btn btn-primary btn-wide">Losfahren</button>
+        <button id="wiTourBtn" type="button" class="btn btn-quiet btn-wide">Rundflug ansehen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weltreise: die Fahrt, bildfüllend -->
+  <section id="world" class="world" hidden aria-label="Weltreise">
+    <div id="wvStage" class="wv-stage"></div>
+    <div class="wv-scrim" aria-hidden="true"></div>
+    <div id="wvFade" class="wv-fade"><div class="wv-load"><b id="wvLoadName"></b><span id="wvLoadText">Welt wird aufgebaut</span></div></div>
+
+    <div class="wv-hud" id="wvHud">
+      <div class="wv-l">
+        <div class="wv-watt"><b id="wvPower">0</b><span>W</span></div>
+        <div class="wv-bar" aria-hidden="true"><i id="wvZone"></i><em id="wvNow"></em></div>
+        <div class="wv-goal" id="wvTarget">Ziel 0 W</div>
+        <div class="wv-cad"><b id="wvCad">0</b> U/min <span id="wvCadGoal"></span></div>
+      </div>
+      <div class="wv-r">
+        <div class="wv-remain" id="wvRemain">0:00</div>
+        <div class="wv-seg" id="wvSeg"></div>
+        <div class="wv-next" id="wvNext"></div>
+        <div class="wv-count" id="wvCount"><img id="wvItemImg" alt=""><b id="wvItems">0</b><span id="wvItemsOf"></span></div>
+      </div>
+      <div class="wv-talk" id="wvTalk" hidden><b id="wvWho"></b><span id="wvSay"></span></div>
+      <div class="wv-pop" id="wvPop" aria-live="polite"></div>
+      <div class="wv-paused" id="wvPaused" hidden>Pause. Tritt in die Pedale, dann geht es weiter.</div>
+      <div class="wv-foot">
+        <div class="wv-stats">
+          <span><b id="wvKmh">0.0</b> km/h</span><span><b id="wvKm">0.0</b> km</span><span><b id="wvHm">0</b> Hm</span><span class="wv-kj"><b id="wvKj">0</b> kJ</span>
+          <span class="wv-time"><b id="wvElapsed">0:00</b> von <span id="wvTotal">0:00</span></span>
+        </div>
+        <canvas id="wvChart" class="wv-chart"></canvas>
+      </div>
+    </div>
+    <div class="wv-chapter" id="wvChapter" aria-live="polite"></div>
+
+    <div class="wv-ctl" id="wvCtl">
+      <div class="wv-ctl-ride" id="wvCtlRide">
+        <button id="wvPauseBtn" type="button" class="btn">Pause</button>
+        <button type="button" class="btn" data-wint="-5" aria-label="Intensität 5 Prozent tiefer">−5 %</button>
+        <b id="wvIntensity" class="wv-intv">100 %</b>
+        <button type="button" class="btn" data-wint="5" aria-label="Intensität 5 Prozent höher">+5 %</button>
+        <button id="wvSkipBtn" type="button" class="btn">Überspringen</button>
+      </div>
+      <div class="wv-ctl-view">
+        <button id="wvCamBtn" type="button" class="btn">Kamera: Regie</button>
+        <button id="wvSoundBtn" type="button" class="btn">Ton an</button>
+        <button id="wvFullBtn" type="button" class="btn">Vollbild</button>
+        <button id="wvEndBtn" type="button" class="btn btn-stop">Beenden</button>
+      </div>
+    </div>
+  </section>
 
   <!-- Pass-Startseite -->
   <div id="climbIntro" class="overlay" hidden>
@@ -487,6 +598,7 @@
       <div id="sumFtp" class="sum-ftp" hidden></div>
       <div id="sumClimb" class="sum-ftp" hidden></div>
       <div id="sumStamp" class="sum-stamp" hidden></div>
+      <div id="sumWorld" class="sum-world" hidden></div>
       <div id="sumBadges" class="sum-badges"></div>
       <div id="sumRideActions" class="sum-actions" hidden>
         <button id="sumDetailBtn" type="button" class="btn btn-quiet">Auswertung ansehen</button>
@@ -496,13 +608,18 @@
     </div>
   </div>
 
-  <script src="ftms.js?v=12"></script>
-  <script src="workouts.js?v=12"></script>
-  <script src="game.js?v=12"></script>
-  <script src="climbs.js?v=12"></script>
-  <script src="landscape.js?v=12"></script>
-  <script src="streetview.js?v=12"></script>
-  <script src="rides.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="ftms.js?v=13"></script>
+  <script src="workouts.js?v=13"></script>
+  <script src="game.js?v=13"></script>
+  <script src="climbs.js?v=13"></script>
+  <script src="landscape.js?v=13"></script>
+  <script src="streetview.js?v=13"></script>
+  <script src="worlds.js?v=13"></script>
+  <script src="worldscenes.js?v=13"></script>
+  <script src="worldkit.js?v=13"></script>
+  <script src="worldview.js?v=13"></script>
+  <script src="worldsound.js?v=13"></script>
+  <script src="rides.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

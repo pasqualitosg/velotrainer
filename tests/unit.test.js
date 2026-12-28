@@ -8,6 +8,10 @@ const c = require('../beta/climbs.js');
 global.haversine = c.haversine;            // streetview.js nutzt haversine aus climbs.js
 const sv = require('../beta/streetview.js');
 const rd = require('../beta/rides.js');
+const wr = require('../beta/worlds.js');
+const { WORLD_SCENES } = require('../beta/worldscenes.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let passed = 0;
 const pending = [];
@@ -346,6 +350,92 @@ test('FIT: Kopf, Länge und Prüfsumme stimmen', () => {
 test('Verdichten für Diagramme', () => {
   assert.deepEqual(rd.downsample([1, 2, 3, 4], 2), [1.5, 3.5]);
   assert.deepEqual(rd.downsample([null, null, 4, 6], 2), [null, 5]);
+});
+
+// --- Weltreise ------------------------------------------------------------------
+const worldSpeed = (watt, grade) => f.speedForPower(watt, grade, 90);
+test('Weltreise: je drei Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', () => {
+  assert.equal(wr.WORLD_RIDES.length, 9);
+  for (const m of [30, 45, 60]) {
+    const set = wr.WORLD_RIDES.filter((r) => r.minutes === m);
+    assert.deepEqual(set.map((r) => r.level).sort(), [1, 2, 3]);
+    for (const r of set) assert.equal(r.segments.reduce((x, y) => x + y.duration, 0), m * 60, r.id);
+    // «schwer» belastet mehr als «mittel», «mittel» mehr als «leicht»
+    const load = set.sort((a, b) => a.level - b.level).map((r) => w.estimateLoad(r).tss);
+    assert.ok(load[0] < load[1] && load[1] < load[2], `${m}: ${load}`);
+  }
+  assert.equal(new Set(wr.WORLD_RIDES.map((r) => r.country)).size, 9);
+});
+test('Weltreise: Ein- und Ausrollen, vernünftige Zielwerte', () => {
+  for (const r of wr.WORLD_RIDES) {
+    const first = r.segments[0]; const last = r.segments[r.segments.length - 1];
+    assert.ok(first.from <= 0.55 && first.duration >= 240, r.id);
+    assert.ok(last.to <= 0.5 && last.duration >= 180, r.id);
+    for (const s of r.segments) assert.ok(s.from >= 0.35 && s.to <= 1.35 && s.cadence >= 70 && s.cadence <= 110, `${r.id} ${s.label}`);
+  }
+});
+test('Weltreise: Stationen, Szenen, Bilder und Symbole vollständig', () => {
+  const dir = path.join(__dirname, '../beta/worlds');
+  for (const r of wr.WORLD_RIDES) {
+    const sc = WORLD_SCENES[r.id];
+    assert.ok(sc, r.id);
+    assert.equal(r.chapters[0].at, 0);
+    r.chapters.forEach((ch, i) => {
+      assert.ok(sc.biomes[ch.biome], `${r.id}: ${ch.biome}`);
+      if (i) assert.ok(ch.at > r.chapters[i - 1].at && ch.at < r.minutes, `${r.id}: ${ch.name}`);
+    });
+    for (const m of [...r.tour, r.photo, ...r.says.map((x) => x[0])]) assert.ok(m >= 0 && m < r.minutes, r.id);
+    assert.ok(fs.existsSync(path.join(dir, `${r.id}.jpg`)), `Bild ${r.id}`);
+    assert.ok(fs.existsSync(path.join(dir, `item-${r.item.kind}.png`)), `Symbol ${r.item.kind}`);
+  }
+});
+test('Weltreise: Strecke läuft vorwärts und lässt sich umkehren', () => {
+  for (const r of wr.WORLD_RIDES) {
+    const rt = wr.buildWorldRoute(r, 200, worldSpeed);
+    assert.equal(rt.T, r.minutes * 60);
+    for (let i = 1; i <= rt.T; i++) if (!(rt.d[i] > rt.d[i - 1])) assert.fail(`${r.id} bei ${i} s`);
+    for (const t of [0, 100.5, rt.T / 2, rt.T - 1]) near(wr.worldTimeAt(rt, wr.seriesAt(rt.d, t)), t, 0.01);
+    assert.ok(Number.isFinite(rt.ascent) && rt.length > 5000);
+  }
+});
+test('Weltreise: Sammelstücke nie direkt nach einem Zielwechsel', () => {
+  for (const r of wr.WORLD_RIDES) {
+    const items = wr.worldItems(r); const starts = []; let s = 0;
+    for (const x of r.segments) { starts.push(s); s += x.duration; }
+    assert.ok(items.length >= r.minutes * 1.5, r.id);
+    items.forEach((it, i) => { if (i) assert.ok(it.t - items[i - 1].t >= 12); for (const st of starts) assert.ok(!(it.t >= st && it.t < st + 8), `${r.id} ${it.t}`); });
+  }
+});
+test('Weltreise: Treffer nach Watt und Kadenz', () => {
+  assert.ok(wr.worldHit(188, 200) && wr.worldHit(224, 200) && !wr.worldHit(170, 200));
+  assert.ok(wr.worldHit(90, 80) && !wr.worldHit(95, 80));
+  assert.ok(wr.worldHit(0, null));
+  assert.ok(wr.worldCadenceHit(84, 90) && !wr.worldCadenceHit(80, 90) && wr.worldCadenceHit(50, 0));
+});
+test('Weltreise: Reisepass und nächste Etappe', () => {
+  assert.equal(wr.nextWorldRide({}).id, 'welt-toskana');
+  const ride = (stars, items, gold) => ({ hm: 100, seconds: 1800, km: 12, kJ: 250, avgPower: 140, startHour: 10, workout: { id: 'welt-toskana', name: 'Italien', stars, completed: true, world: { items, itemsTotal: 49, gold } } });
+  const a = g.evaluateRide(g.newProfile(), ride(3, 40, 12));
+  const p1 = a.profile || a.p;
+  assert.equal(p1.world['welt-toskana'].count, 1);
+  assert.ok(p1.badges['erste-reise']);
+  const p2 = (g.evaluateRide(p1, ride(1, 20, 30)).profile);
+  assert.deepEqual([p2.world['welt-toskana'].count, p2.world['welt-toskana'].items, p2.world['welt-toskana'].gold, p2.world['welt-toskana'].stars], [2, 40, 30, 3]);
+  assert.notEqual(wr.nextWorldRide(p2.world).id, 'welt-toskana');
+  const all = Object.fromEntries(wr.WORLD_RIDES.map((r) => [r.id, { count: 1 }]));
+  assert.equal(wr.nextWorldRide(all), null);
+});
+test('Versionsnummern überall gleich, alle Dateien im Offline-Speicher vorhanden', () => {
+  const beta = path.join(__dirname, '../beta'); const read = (n) => fs.readFileSync(path.join(beta, n), 'utf8');
+  const v = read('app.js').match(/const APP_VERSION = (\d+)/)[1];
+  const html = read('index.html');
+  const used = [...html.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=(\d+)"/g)];
+  assert.ok(used.length >= 14);
+  for (const m of used) assert.equal(m[2], v, m[1]);
+  const sw = read('sw.js');
+  assert.ok(new RegExp(`v${v}\\b`).test(sw.match(/CACHE = .*/)[0]));
+  for (const m of used) assert.ok(sw.includes(m[1]), `${m[1]} fehlt in sw.js`);
+  for (const m of sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'\.\/([^'?]*)/g)) if (m[1]) assert.ok(fs.existsSync(path.join(beta, m[1])), m[1]);
 });
 
 Promise.all(pending).then(() => console.log(`${passed} Tests bestanden${process.exitCode ? ', es gibt Fehler' : ''}.`));

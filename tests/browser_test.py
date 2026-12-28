@@ -15,6 +15,8 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / 'tests' / 'screens'
 SHOTS.mkdir(exist_ok=True)
+# Die 3D-Welten brauchen WebGL; ohne Grafikkarte rechnet Chrome sie in Software (langsam, aber richtig)
+GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 ZWO = """<workout_file><name>Import-Test</name><description>Aus dem Test</description>
 <workout><Warmup Duration="120" PowerLow="0.4" PowerHigh="0.7"/>
 <SteadyState Duration="60" Power="0.9"><textevent timeoffset="0" message="Jetzt gilt es"/></SteadyState>
@@ -55,15 +57,15 @@ def main():
         print(('✓ ' if ok else '✗ ') + name)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=GL_ARGS)
         ctx = browser.new_context(viewport={'width': 393, 'height': 852}, device_scale_factor=2,
                                   is_mobile=True, has_touch=True, locale='de-CH')
         page = ctx.new_page()
         page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
-        page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' and 'fonts.g' not in m.text else None)
+        page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text} {m.location.get("url", "")}') if m.type == 'error' and 'fonts.g' not in m.text + str(m.location) else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 12 angezeigt', page.inner_text('#appVersion') == '12')
+        check('Version 13 angezeigt', page.inner_text('#appVersion') == '13')
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         check('Fahrzeit und Kilometer schon vor der Fahrt sichtbar', page.is_visible('#rideTime') and page.is_visible('#rideKm') and page.inner_text('#rideTime') == '0:00' and page.is_hidden('#rideEndBtn'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
@@ -363,6 +365,58 @@ def main():
         check('Stempelheft mit Klausen-Stempel', page.locator('.stamp.is-done').count() >= 1)
         page.screenshot(path=str(SHOTS / '23_stempel.png'), full_page=True)
 
+        # Weltreise: neun Fahrten, Rundflug, Fahrt mit Sammelstück, Stempel im Reisepass
+        page.evaluate("window.__vt.state.settings.worldQuality = 'sparsam'")
+        page.click('.tabbar-btn[data-go="world"]')
+        page.wait_for_timeout(500)
+        check('Weltreise: neun Fahrten in der Liste', page.locator('#tab-world .w-card').count() == 9)
+        check('Weltreise: alle Bilder geladen', page.evaluate('''async () => { const im = [...document.querySelectorAll('#tab-world .w-card img')];
+          im.forEach((i) => { i.loading = 'eager'; }); await Promise.all(im.map((i) => i.decode().catch(() => 0))); return im.length >= 9 && im.every((i) => i.naturalWidth > 0); }'''))
+        check('Weltreise: kein seitliches Scrollen', page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+        page.screenshot(path=str(SHOTS / '30_weltreise.png'), full_page=True)
+        page.click('.w-card[data-id="welt-japan"]')
+        page.wait_for_timeout(500)
+        check('Weltreise: Startseite mit Losfahren und Rundflug', page.is_visible('#wiRideBtn') and page.is_visible('#wiTourBtn'))
+        page.screenshot(path=str(SHOTS / '31_welt_startseite.png'))
+        page.click('#wiTourBtn')
+        page.wait_for_function('window.__vt.world && window.__vt.world.ready', timeout=120000)
+        page.wait_for_timeout(2500)
+        t = page.evaluate('window.__vt.world')
+        check('Weltreise: Rundflug läuft ohne Training', t['tour'] and t['tw'] > 0 and page.evaluate('window.__vt.state.mode') != 'workout')
+        page.screenshot(path=str(SHOTS / '32_welt_rundflug.png'))
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(500)
+        check('Weltreise: Escape beendet den Rundflug', page.is_hidden('#world'))
+        if not page.is_visible('#worldIntro'):
+            page.click('.w-card[data-id="welt-japan"]')
+        page.click('#wiRideBtn')
+        page.wait_for_function('window.__vt.world && window.__vt.world.ready', timeout=120000)
+        page.wait_for_timeout(5000)
+        d0 = page.evaluate('window.__vt.world.dist')
+        page.wait_for_timeout(2500)
+        check('Weltreise: Fahrt läuft im ERG-Workout, das Velo rollt', page.evaluate('window.__vt.state.mode') == 'workout' and page.evaluate('window.__vt.world.dist') > d0)
+        check('Weltreise: Ziel und Restzeit angezeigt', 'Ziel' in page.inner_text('#wvTarget') and ':' in page.inner_text('#wvRemain'))
+        page.evaluate('window.__vt.fastForward(395)')
+        page.wait_for_function('window.__vt.world.items >= 1', timeout=90000)
+        check('Weltreise: Sammelstück bei getroffener Leistung', page.inner_text('#wvItems') == '1')
+        page.screenshot(path=str(SHOTS / '33_welt_fahrt.png'))
+        page.evaluate('window.__vt.setRest(true)')
+        page.wait_for_timeout(8000)
+        d0 = page.evaluate('window.__vt.world.dist')
+        page.wait_for_timeout(2000)
+        check('Weltreise: ohne Treten steht das Velo, Pause sichtbar', page.evaluate('window.__vt.world.dist') - d0 < 4 and page.is_visible('#wvPaused'))
+        page.evaluate('window.__vt.setRest(false)')
+        page.wait_for_timeout(3000)
+        page.evaluate('window.__vt.addRideSeconds(1200, 170)')
+        page.evaluate('window.__vt.fastForward(5000)')
+        page.wait_for_selector('#summary:not([hidden])', timeout=30000)
+        check('Weltreise: Zusammenfassung mit Stempel', page.is_visible('#sumWorld') and page.is_hidden('#world'))
+        page.screenshot(path=str(SHOTS / '34_welt_zusammenfassung.png'))
+        page.click('#sumCloseBtn')
+        page.click('.tabbar-btn[data-go="progress"]')
+        page.wait_for_timeout(300)
+        check('Weltreise: Stempel im Reisepass', page.locator('#passportGrid .is-done').count() == 1)
+
         # Querformat
         page.set_viewport_size({'width': 852, 'height': 393})
         page.click('.tabbar-btn[data-go="ride"]')
@@ -374,7 +428,7 @@ def main():
         browser.close()
 
         # Laptop: eigener Browser ohne Handy-Modus
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=GL_ARGS)
         lap = browser.new_page(viewport={'width': 1440, 'height': 900}, device_scale_factor=1, locale='de-CH')
         lap.on('pageerror', lambda e: errors.append(f'pageerror (Laptop): {e}'))
         lap.goto(url)
@@ -403,7 +457,7 @@ def main():
         lap.wait_for_timeout(2500)
         check('Laptop: Zone zur Leistung angezeigt', 'Zone' in lap.inner_text('#powerZone'))
         lap.screenshot(path=str(SHOTS / '24_laptop_fahren.png'))
-        lap.keyboard.press('2')
+        lap.keyboard.press('3')
         lap.wait_for_timeout(600)
         lap.screenshot(path=str(SHOTS / '25_laptop_paesse.png'))
         lap.locator('.cl-card', has_text='Klausenpass').click()

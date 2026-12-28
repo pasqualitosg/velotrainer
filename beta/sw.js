@@ -2,9 +2,10 @@
 // Service Worker: App läuft auch ohne Internet und lässt sich installieren.
 // Immer zuerst das Netz fragen (damit Updates sofort ankommen), nur offline aus dem Speicher.
 // Fremde Adressen (Google Street View, Karten- und Höhendienste) werden NIE gespeichert.
-const CACHE = 'velotrainer-beta-v12';
-const FILES = ['./', './index.html', './style.css?v=12', './ftms.js?v=12', './workouts.js?v=12', './game.js?v=12',
-  './climbs.js?v=12', './landscape.js?v=12', './streetview.js?v=12', './rides.js?v=12', './app.js?v=12', './manifest.webmanifest', './icons/icon-192.png'];
+const CACHE = 'velotrainer-beta-v13';
+const FILES = ['./', './index.html', './style.css?v=13', './ftms.js?v=13', './workouts.js?v=13', './game.js?v=13',
+  './climbs.js?v=13', './landscape.js?v=13', './streetview.js?v=13', './rides.js?v=13', './worlds.js?v=13', './worldscenes.js?v=13', './worldkit.js?v=13', './worldview.js?v=13', './worldsound.js?v=13',
+  './vendor/three.min.js', './app.js?v=13', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
