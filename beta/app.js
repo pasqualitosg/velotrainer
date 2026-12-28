@@ -1,9 +1,9 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 
-// Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js (vorher geladen)
+// Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js, rides.js (vorher geladen)
 
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
@@ -200,6 +200,106 @@ if (typeof document !== 'undefined') {
     ui.power.textContent = has ? String(Math.round(live.power)) : '--';
     ui.cadence.textContent = has ? String(Math.round(live.cadence)) : '--';
     ui.speed.textContent = has ? live.speed.toFixed(1) : '--';
+    renderPowerZone(has);
+  }
+
+  // --- Cockpit: Leistungszone (3-s-Mittel) und Zielmarke ---------------------
+  const powerWindow = [];   // [Zeit ms, Watt]
+  const PZ_MAX = 1.6;       // Skala bis 160 % FTP
+  function power3s() {
+    const now = performance.now();
+    powerWindow.push([now, live.power]);
+    while (powerWindow.length && now - powerWindow[0][0] > 3000) powerWindow.shift();
+    return powerWindow.reduce((a, x) => a + x[1], 0) / powerWindow.length;
+  }
+  function pzPos(watt) { return `${Math.min(100, Math.max(0, (watt / settings.ftp / PZ_MAX) * 100))}%`; }
+  function drawZoneBar() {
+    $('pzBar').innerHTML = ZONES.map((z) => {
+      const lo = Math.min(z.min, PZ_MAX); const hi = Math.min(z.max, PZ_MAX);
+      return hi > lo ? `<span style="width:${((hi - lo) / PZ_MAX) * 100}%;background:${z.color}"></span>` : '';
+    }).join('');
+  }
+  function currentTargetWatt() {
+    if (mode === 'erg') return targetWatt;
+    if (mode === 'workout' && wo && wo.liveTarget) return wo.liveTarget;
+    return null;
+  }
+  function renderPowerZone(has) {
+    const box = $('powerBox');
+    const label = $('powerZone');
+    const now = $('pzNow');
+    const tgt = currentTargetWatt();
+    $('pzTarget').hidden = tgt === null;
+    if (tgt !== null) $('pzTarget').style.left = pzPos(tgt);
+    if (!has || (live.power <= 5 && live.cadence === 0)) {
+      box.style.removeProperty('--zone');
+      now.hidden = true;
+      label.textContent = has ? 'Zone erscheint beim Treten' : 'Verbinde den Trainer oder starte die Demo';
+      return;
+    }
+    const p = power3s();
+    const z = zoneFor(p / settings.ftp);
+    box.style.setProperty('--zone', z.color);
+    now.hidden = false;
+    now.style.left = pzPos(p);
+    label.innerHTML = `<b style="color:${z.color}">Zone ${z.id} ${z.name}</b>, ${Math.round((p / settings.ftp) * 100)} % FTP` +
+      (tgt !== null ? `, Ziel ${Math.round(tgt)} W` : '');
+  }
+
+  // --- Laptop: Verlauf der letzten 10 Minuten ----------------------------------
+  const TREND_S = 600;
+  function drawTrend() {
+    const canvas = $('trendChart');
+    if (!canvas || !canvas.offsetParent) return;   // nur sichtbar zeichnen (Laptop)
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth; const h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const tr = ride && ride.track;
+    const n = trackLength(tr);
+    const maxW = Math.max(settings.ftp * 1.4, ...(n ? tr.p.slice(-TREND_S) : [0]));
+    const Y = (v) => h - 4 - (v / maxW) * (h - 12);
+    const ftpLine = () => {
+      ctx.strokeStyle = 'rgba(238,243,245,0.55)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, Y(settings.ftp)); ctx.lineTo(w, Y(settings.ftp)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '11px Barlow, sans-serif';
+      const label = `FTP ${settings.ftp} W`;
+      ctx.fillStyle = 'rgba(23,41,54,0.85)'; ctx.fillRect(2, Y(settings.ftp) - 15, ctx.measureText(label).width + 6, 13);
+      ctx.fillStyle = 'rgba(238,243,245,0.85)'; ctx.fillText(label, 5, Y(settings.ftp) - 5);
+    };
+    if (!n) {
+      ftpLine();
+      ctx.fillStyle = 'rgba(147,166,178,0.9)'; ctx.font = '13px Barlow, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Der Verlauf erscheint, sobald du trittst.', w / 2, h / 2 + 4); ctx.textAlign = 'left';
+      $('trendInfo').textContent = 'letzte 10 Min.';
+      return;
+    }
+    const tEnd = tr.t[n - 1];
+    const tStart = tEnd - TREND_S;
+    const X = (t) => ((t - tStart) / TREND_S) * w;
+    const bw = Math.max(1, w / TREND_S + 0.6);
+    for (let i = n - 1; i >= 0 && tr.t[i] > tStart; i--) {
+      ctx.fillStyle = zoneFor(tr.p[i] / settings.ftp).color;
+      const y = Y(tr.p[i]);
+      ctx.fillRect(X(tr.t[i]), y, bw, h - 4 - y);
+    }
+    // Kadenz als Linie (Skala 0–130)
+    ctx.strokeStyle = '#eef3f5'; ctx.lineWidth = 1.5; ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < n; i++) {
+      if (tr.t[i] <= tStart) continue;
+      const x = X(tr.t[i]); const y = h - 4 - (Math.min(130, tr.c[i]) / 130) * (h - 12);
+      if (!started || tr.t[i] - tr.t[i - 1] > PAUSE_GAP_S) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ftpLine();
+    const recent = tr.p.slice(-Math.min(n, TREND_S));
+    $('trendInfo').textContent = `Ø ${fmtInt(recent.reduce((a, b) => a + b, 0) / recent.length)} W, letzte 10 Min.`;
   }
 
   // --- Trainer-Infos -----------------------------------------------------------
@@ -464,9 +564,54 @@ if (typeof document !== 'undefined') {
   function newRide() {
     const now = new Date();
     return {
-      start: now, startHour: now.getHours(), seconds: 0, kJ: 0, km: 0, maxPower: 0,
+      id: `r${now.getTime()}`, start: now, startHour: now.getHours(), seconds: 0, kJ: 0, km: 0, maxPower: 0,
       steepSeconds: 0, cadence95Seconds: 0, powerSum: 0, workout: null,
+      track: trackNew(now.getTime()), simAlt: 0, lastDraft: 0,
     };
+  }
+
+  // Jede Sekunde ein Messpunkt (nur beim Treten), Höhe am Pass oder im Steigungsmodus
+  function recordSample() {
+    if (!ride) return;
+    let alt = null;
+    if (cl) alt = altAt(cl.climb.profile, cl.dist);
+    else if (mode === 'sim') alt = ride.simAlt;
+    trackPush(ride.track, {
+      t: (Date.now() - ride.start.getTime()) / 1000, power: live.power, cadence: live.cadence,
+      speed: cl ? cl.v * 3.6 : live.speed, dist: ride.km * 1000, alt,
+    });
+  }
+
+  function rideCounters(r) {
+    return {
+      id: r.id, seconds: r.seconds, kJ: r.kJ, km: r.km, maxPower: r.maxPower, steepSeconds: r.steepSeconds,
+      cadence95Seconds: r.cadence95Seconds, startHour: r.startHour,
+      avgPower: r.seconds ? r.powerSum / r.seconds : 0, workout: r.workout || null, climb: r.climb || null,
+    };
+  }
+
+  function rideName(r) {
+    if (r.workout && r.workout.name) return r.workout.name;
+    if (r.climb && r.climb.name) return r.climb.name;
+    return 'Freie Fahrt';
+  }
+
+  // Gespeicherte Fahrt (IndexedDB): Eckdaten + Spur
+  function rideRecord(r, extra = {}) {
+    return {
+      id: r.id, v: 1, start: r.start.getTime(), date: r.start.toISOString(), name: rideName(r),
+      kind: r.workout ? 'workout' : r.climb ? 'climb' : 'free', ftp: settings.ftp, mass: settings.mass,
+      counters: rideCounters(r), track: r.track, ...extra,
+    };
+  }
+
+  // Zwischenstand alle 30 s sichern, falls der Browser die Seite schliesst
+  function saveDraft(force = false) {
+    if (!ride || !ride.track) return;
+    const now = Date.now();
+    if (!force && now - ride.lastDraft < 30000) return;
+    ride.lastDraft = now;
+    rideDbPut({ ...rideRecord(ride), id: 'draft', rideId: ride.id }).catch(() => { /* ohne Speicher weiter */ });
   }
 
   function tick() {
@@ -495,10 +640,13 @@ if (typeof document !== 'undefined') {
       ride.maxPower = Math.max(ride.maxPower, live.power);
       if ((mode === 'sim' && grade >= 6) || (cl && cl.grade >= 6)) ride.steepSeconds += dt;
       if (live.cadence >= 95) ride.cadence95Seconds += dt;
+      if (!cl && mode === 'sim') ride.simAlt += (grade / 100) * (live.speed * dt) / 3.6;
     }
     if (wo) workoutTick(dt, now);
     if (cl) climbTick(dt, now);
+    if (ride && moving) { recordSample(); saveDraft(); }
     renderRide();
+    drawTrend();
   }
 
   function rideHm() { return ride ? hmFromWork(ride.kJ, settings.mass) : 0; }
@@ -507,14 +655,13 @@ if (typeof document !== 'undefined') {
     const paused = Boolean(ride) && !rideMoving;
     ui.rideBar.classList.toggle('is-idle', !ride);
     ui.rideBar.classList.toggle('is-paused', paused);
-    $('rideSide').hidden = !ride;
+    ui.rideEndBtn.hidden = !ride;
+    $('rideEndBtn2').hidden = !ride;
     $('rideTimeLabel').textContent = paused ? 'Fahrzeit (Pause)' : 'Fahrzeit';
     ui.rideTime.textContent = formatDuration(ride ? ride.seconds : 0);
     ui.rideKm.textContent = fmt1(ride ? ride.km : 0);
-    if (ride) {
-      ui.rideKj.textContent = fmtInt(ride.kJ);
-      ui.rideHm.textContent = `+${fmtInt(rideHm())}`;
-    }
+    ui.rideKj.textContent = fmtInt(ride ? ride.kJ : 0);
+    ui.rideHm.textContent = `+${fmtInt(rideHm())}`;
     renderClimb();
   }
 
@@ -663,6 +810,7 @@ if (typeof document !== 'undefined') {
       if (at.index > 0) buzz([60, 40, 60]);
     }
     const target = workoutTarget(at.seg, at.tInSeg);
+    wo.liveTarget = wo.paused ? null : target;
     // Trainer steuern
     if (wo.ergReady && !wo.paused) {
       if (target === null) {
@@ -851,6 +999,8 @@ if (typeof document !== 'undefined') {
   // =========================================================================
   // Fahrt beenden, auswerten, feiern
   // =========================================================================
+  let lastRecord = null;    // zuletzt beendete Fahrt (auch ohne Speicher verfügbar)
+
   function finishRide() {
     if (wo) finishWorkout(false);
     if (cl) finishClimb(false);
@@ -864,16 +1014,20 @@ if (typeof document !== 'undefined') {
       log('Fahrt verworfen (unter 1 Minute).');
       return;
     }
-    const rideData = {
-      seconds: r.seconds, kJ: r.kJ, km: r.km, maxPower: r.maxPower, steepSeconds: r.steepSeconds,
-      cadence95Seconds: r.cadence95Seconds, startHour: r.startHour,
-      avgPower: r.seconds ? r.powerSum / r.seconds : 0, workout: r.workout, climb: r.climb || null,
-    };
+    const rideData = rideCounters(r);
     const res = evaluateRide(profile, rideData, { mass: settings.mass, weekGoalMin: settings.weekGoal });
     profile = res.profile;
     save(STORE.profile, profile);
-    log(`Fahrt beendet: ${formatDuration(r.seconds)}, ${fmt1(r.km)} km, ${fmtInt(r.kJ)} kJ, +${fmtInt(res.hm)} Hm.`);
+    log(`Fahrt beendet: ${formatDuration(r.seconds)}, ${fmt1(r.km)} km, ${fmtInt(r.kJ)} kJ, +${fmtInt(res.hm)} Hm, ${trackLength(r.track)} Messpunkte.`);
+    const record = rideRecord(r, { hm: Math.round(res.hm) });
+    lastRecord = record;
+    rideDbPut(record)
+      .then(() => rideDbDelete('draft'))
+      .then(() => rideDbPrune())
+      .then(() => log(`Fahrt gespeichert (${record.id}).`))
+      .catch((err) => log(`Fahrt konnte nicht gespeichert werden: ${err && err.message ? err.message : err}`));
     showSummary(rideData, res);
+    $('sumRideActions').hidden = trackLength(r.track) < 2;
     renderProgress();
     renderClimb();
   }
@@ -1837,9 +1991,10 @@ if (typeof document !== 'undefined') {
     const hist = profile.history || [];
     $('historyList').innerHTML = hist.length ? hist.slice(0, 15).map((h) => {
       const d = new Date(h.date);
-      return `<li><div class="h-top"><span>${h.workout ? escapeHtml(h.workout) : 'Freie Fahrt'} ${h.stars ? '★'.repeat(h.stars) : ''}</span><span class="h-hm">+${fmtInt(h.hm)} Hm</span></div>` +
+      return `<li${h.id ? ` class="has-detail" data-ride="${escapeHtml(h.id)}" tabindex="0" role="button"` : ''}><div class="h-top"><span>${h.workout ? escapeHtml(h.workout) : 'Freie Fahrt'} ${h.stars ? '★'.repeat(h.stars) : ''}</span><span class="h-hm">+${fmtInt(h.hm)} Hm</span></div>` +
         `<div class="h-meta">${d.toLocaleDateString('de-CH')} ${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })}, ` +
-        `${formatDuration(h.seconds)}, ${fmt1(h.km || 0)} km, Ø ${fmtInt(h.avgPower || 0)} W</div></li>`;
+        `${formatDuration(h.seconds)}, ${fmt1(h.km || 0)} km, Ø ${fmtInt(h.avgPower || 0)} W` +
+        `${h.id ? '<span class="h-more">Auswertung</span>' : ''}</div></li>`;
     }).join('') : '<li>Noch keine Fahrten. Deine erste Fahrt bringt dir das erste Abzeichen.</li>';
   }
 
@@ -1853,6 +2008,254 @@ if (typeof document !== 'undefined') {
   }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  // =========================================================================
+  // Auswertung einer Fahrt: Kurven, Bestwerte, Zonen, FIT-Export
+  // =========================================================================
+  let detailRecord = null;
+  let detailAnalysis = null;
+
+  async function openRideDetailById(id) {
+    try {
+      const rec = (lastRecord && lastRecord.id === id) ? lastRecord : await rideDbGet(id);
+      if (!rec) { toast('Zu dieser Fahrt gibt es keine Aufzeichnung mehr.'); return; }
+      openRideDetail(rec);
+    } catch (err) { toast('Die Aufzeichnung konnte nicht geladen werden.'); log(`Fahrt laden: ${err && err.message}`); }
+  }
+
+  function openRideDetail(rec) {
+    detailRecord = rec;
+    const ftp = rec.ftp || settings.ftp;
+    const a = analyzeTrack(rec.track, ftp, ZONES);
+    detailAnalysis = a;
+    const c = rec.counters || {};
+    const d = new Date(rec.start);
+    $('rdTitle').textContent = rec.name || 'Fahrt';
+    $('rdDate').textContent = `${d.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ` +
+      `${d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} Uhr` + (rec.recovered ? ' (nach Abbruch gerettet)' : '');
+    const seconds = c.seconds || a.seconds;
+    const km = c.km !== undefined ? c.km : a.distance / 1000;
+    const stats = [
+      [formatDuration(seconds), 'Fahrzeit'], [fmt1(km), 'km'], [fmtInt(a.avgPower), 'Ø Watt'], [fmtInt(a.np), 'NP (Watt)'],
+      [fmtInt(a.maxPower), 'max. Watt'], [fmtInt(a.avgCadence), 'Ø Kadenz'], [fmt1(seconds ? km / seconds * 3600 : 0), 'Ø km/h'],
+      [fmtInt(c.kJ !== undefined ? c.kJ : a.kJ), 'kJ'], [fmtInt(a.tss), 'TSS'], [(Math.round(a.intensity * 100) / 100).toFixed(2), 'IF'],
+      [`+${fmtInt(rec.hm !== undefined ? rec.hm : hmFromWork(a.kJ, rec.mass || settings.mass))}`, 'Höhenmeter'],
+    ];
+    if (a.ascent > 0) stats.push([fmtInt(a.ascent), 'Hm Strasse']);
+    $('rdStats').innerHTML = stats.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    $('rdBest').innerHTML = a.best.map((b) => `<div class="rd-best-item"><span>${b.label}</span><b>${b.watts === null ? '–' : `${fmtInt(b.watts)} W`}</b>` +
+      `<small>${b.watts === null ? 'Fahrt zu kurz' : `${Math.round((b.watts / ftp) * 100)} % FTP`}</small></div>`).join('');
+    const maxZ = Math.max(1, ...a.zones.map((z) => z.seconds));
+    $('rdZones').innerHTML = a.zones.map((z) => `<div class="rd-zone"><span class="rd-zone-name">${z.short} ${z.name}</span>` +
+      `<span class="rd-zone-bar"><i style="width:${(z.seconds / maxZ) * 100}%;background:${z.color}"></i></span>` +
+      `<span class="rd-zone-time">${formatDuration(z.seconds)}</span></div>`).join('');
+    $('rdNote').textContent = `Ausgewertet mit FTP ${ftp} W` + (a.pauses ? `, ${a.pauses} ${a.pauses === 1 ? 'Pause' : 'Pausen'} nicht mitgezählt.` : '.') +
+      ' Fahr mit der Maus oder dem Finger über die Kurven für die Werte zu jedem Zeitpunkt.';
+    $('rdDeleteBtn').hidden = !rec.id || rec.id === 'draft';
+    $('rdFitBtn').disabled = trackLength(rec.track) < 2;
+    $('rideDetail').hidden = false;
+    requestAnimationFrame(drawDetailChart);
+  }
+
+  function closeRideDetail() {
+    $('rideDetail').hidden = true;
+    $('rdCursor').hidden = true;
+  }
+
+  // Ein Canvas mit bis zu vier Bändern: Watt (Zonenfarben), Kadenz, Tempo, Höhe
+  function detailBands(rec) {
+    const tr = rec.track;
+    const bands = [
+      { key: 'p', name: 'Watt', unit: 'W', h: 1.5, color: null, get: (i) => tr.p[i] },
+      { key: 'c', name: 'Kadenz', unit: 'U/min', h: 0.8, color: '#3fc1c9', get: (i) => tr.c[i] },
+      { key: 's', name: 'Tempo', unit: 'km/h', h: 0.8, color: '#eef3f5', get: (i) => tr.s[i] / 10, dec: 1 },
+    ];
+    if (trackHasAlt(tr)) bands.push({ key: 'a', name: 'Höhe', unit: 'm', h: 0.9, color: '#ff7a59', get: (i) => (tr.a[i] === null ? null : tr.a[i] / 10), area: true });
+    return bands;
+  }
+
+  function drawDetailChart(cursorX) {
+    const rec = detailRecord;
+    const canvas = $('rdChart');
+    if (!rec || !canvas.clientWidth) return;
+    const tr = rec.track;
+    const n = trackLength(tr);
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth;
+    const bands = detailBands(rec);
+    const unitH = W > 700 ? 92 : 70;
+    const gap = 18;
+    const H = Math.round(bands.reduce((a, b) => a + b.h * unitH + gap, 0) + 16);
+    canvas.style.height = `${H}px`;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (n < 2) {
+      ctx.fillStyle = '#93a6b2'; ctx.font = '14px Barlow, sans-serif';
+      ctx.fillText('Diese Fahrt hat keine Messpunkte.', 8, 24); return;
+    }
+    const left = 46; const right = 8;
+    const plotW = W - left - right;
+    // x = Fahrzeit ohne Pausen (Index), damit Pausen keine Löcher machen
+    const X = (i) => left + (i / (n - 1)) * plotW;
+    const ftp = rec.ftp || settings.ftp;
+    let y0 = 4;
+    canvas._bands = [];
+    for (const b of bands) {
+      const bh = b.h * unitH;
+      const vals = []; for (let i = 0; i < n; i++) vals.push(b.get(i));
+      const present = vals.filter((v) => v !== null);
+      let lo = 0; let hi = Math.max(1, ...present);
+      if (b.key === 'p') hi = Math.max(hi, ftp * 1.2);
+      if (b.key === 'c') hi = Math.max(hi, 110);
+      if (b.key === 'a') { lo = Math.min(...present); hi = Math.max(lo + 20, Math.max(...present)); const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+      const Y = (v) => y0 + 14 + bh - ((v - lo) / (hi - lo)) * bh;
+      // Beschriftung
+      ctx.fillStyle = '#93a6b2'; ctx.font = '12px Barlow, sans-serif';
+      ctx.fillText(`${b.name} (${b.unit})`, left, y0 + 10);
+      ctx.textAlign = 'right';
+      ctx.fillText(fmtInt(hi), left - 6, y0 + 20);
+      ctx.fillText(fmtInt(lo), left - 6, y0 + 14 + bh);
+      ctx.textAlign = 'left';
+      ctx.strokeStyle = 'rgba(147,166,178,0.18)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(left, y0 + 14 + bh + 0.5); ctx.lineTo(W - right, y0 + 14 + bh + 0.5); ctx.stroke();
+      const cols = Math.max(2, Math.floor(plotW));
+      const ds = downsample(vals, cols);
+      const dx = plotW / ds.length;
+      if (b.key === 'p') {
+        for (let k = 0; k < ds.length; k++) {
+          if (ds[k] === null) continue;
+          ctx.fillStyle = zoneFor(ds[k] / ftp).color;
+          const y = Y(ds[k]);
+          ctx.fillRect(left + k * dx, y, dx + 0.6, y0 + 14 + bh - y);
+        }
+        ctx.strokeStyle = 'rgba(238,243,245,0.5)'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(left, Y(ftp)); ctx.lineTo(W - right, Y(ftp)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(238,243,245,0.7)'; ctx.fillText('FTP', W - right - 24, Y(ftp) - 3);
+      } else {
+        // Zusammenhängende Stücke (Höhe gibt es nur am Pass oder im Steigungsmodus)
+        const runs = [];
+        let run = null;
+        for (let k = 0; k < ds.length; k++) {
+          if (ds[k] === null) { run = null; continue; }
+          if (!run) { run = []; runs.push(run); }
+          run.push([left + (k + 0.5) * dx, Y(ds[k])]);
+        }
+        const base = y0 + 14 + bh;
+        for (const r of runs) {
+          if (b.area && r.length > 1) {
+            ctx.beginPath(); ctx.moveTo(r[0][0], base);
+            for (const [x, y] of r) ctx.lineTo(x, y);
+            ctx.lineTo(r[r.length - 1][0], base); ctx.closePath();
+            ctx.fillStyle = 'rgba(255,122,89,0.2)'; ctx.fill();
+          }
+          ctx.strokeStyle = b.color; ctx.lineWidth = 1.6; ctx.beginPath();
+          r.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.stroke();
+        }
+      }
+      canvas._bands.push({ ...b, top: y0 + 14, bottom: y0 + 14 + bh, Y });
+      y0 += bh + gap;
+    }
+    // Zeitachse
+    ctx.fillStyle = '#93a6b2'; ctx.font = '12px Barlow, sans-serif';
+    const total = n;
+    const stepS = total > 5400 ? 1800 : total > 1800 ? 600 : total > 600 ? 300 : 60;
+    for (let t = stepS; t < total; t += stepS) {
+      const x = X(t);
+      if (x > W - right - 24) break;
+      ctx.fillRect(x, y0 - gap + 2, 1, 4);
+      ctx.textAlign = 'center'; ctx.fillText(formatDuration(t), x, y0 - gap + 16);
+    }
+    ctx.textAlign = 'left';
+    canvas._geom = { left, plotW, n };
+    if (cursorX !== undefined) drawDetailCursor(cursorX);
+  }
+
+  function drawDetailCursor(px) {
+    const canvas = $('rdChart');
+    const g = canvas._geom;
+    const cur = $('rdCursor');
+    if (!g || !detailRecord) return;
+    const f = (px - g.left) / g.plotW;
+    if (f < 0 || f > 1) { cur.hidden = true; return; }
+    const i = Math.round(f * (g.n - 1));
+    const tr = detailRecord.track;
+    const parts = [`<b>${formatDuration(i)}</b>`];
+    for (const b of canvas._bands) {
+      const v = b.get(i);
+      if (v === null || v === undefined) continue;
+      parts.push(`${b.name} <b>${b.dec ? v.toFixed(b.dec) : fmtInt(v)}</b> ${b.unit}`);
+    }
+    parts.push(`<span>${fmt1(tr.d[i] / 1000)} km</span>`);
+    cur.innerHTML = `<div class="rd-tip">${parts.join('<br>')}</div>`;
+    cur.hidden = false;
+    cur.style.left = `${px}px`;
+    cur.classList.toggle('is-left', px > canvas.clientWidth * 0.6);
+  }
+
+  (function bindDetailCursor() {
+    const canvas = $('rdChart');
+    const move = (clientX) => { const r = canvas.getBoundingClientRect(); drawDetailCursor(clientX - r.left); };
+    canvas.addEventListener('pointermove', (e) => move(e.clientX));
+    canvas.addEventListener('pointerdown', (e) => move(e.clientX));
+    canvas.addEventListener('pointerleave', () => { $('rdCursor').hidden = true; });
+  }());
+
+  function downloadFit(rec) {
+    try {
+      const bytes = buildFitFile({ start: rec.start, track: rec.track, ftp: rec.ftp || settings.ftp, name: rec.name });
+      const blob = new Blob([bytes], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fitFileName(rec);
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      log(`FIT-Datei erstellt: ${a.download} (${bytes.length} Byte).`);
+      toast('FIT-Datei ist im Download-Ordner. Jetzt bei Strava oder Garmin hochladen.');
+    } catch (err) {
+      toast(`FIT-Datei nicht möglich: ${err.message}`);
+      log(`FIT-Export: ${err.message}`);
+    }
+  }
+
+  async function deleteDetailRide() {
+    const rec = detailRecord;
+    if (!rec) return;
+    try { await rideDbDelete(rec.id); } catch (err) { /* egal */ }
+    // Eintrag in «Letzte Fahrten» behalten, aber ohne Verweis auf die Aufzeichnung
+    profile.history = (profile.history || []).map((h) => (h.id === rec.id ? { ...h, id: null } : h));
+    save(STORE.profile, profile);
+    if (lastRecord && lastRecord.id === rec.id) lastRecord = null;
+    closeRideDetail();
+    renderProgress();
+    toast('Aufzeichnung gelöscht.');
+  }
+
+  // Beim Start: Fahrt retten, die durch Schliessen der Seite nicht beendet wurde
+  async function recoverDraft() {
+    let draft = null;
+    try { draft = await rideDbGet('draft'); } catch (err) { return; }
+    if (!draft || ride) return;
+    const c = draft.counters || {};
+    if ((c.seconds || 0) < 60 || (profile.history || []).some((h) => h.id === draft.rideId)) {
+      rideDbDelete('draft').catch(() => {});
+      return;
+    }
+    const end = new Date(draft.start + ((draft.track.t[draft.track.t.length - 1] || 0) + 1) * 1000);
+    const res = evaluateRide(profile, { ...c, id: draft.rideId, workout: null, climb: null },
+      { mass: draft.mass || settings.mass, weekGoalMin: settings.weekGoal, now: end });
+    profile = res.profile;
+    save(STORE.profile, profile);
+    const rec = { ...draft, id: draft.rideId, recovered: true, hm: Math.round(res.hm), counters: { ...c, workout: null, climb: null } };
+    delete rec.rideId;
+    await rideDbPut(rec).catch(() => {});
+    await rideDbDelete('draft').catch(() => {});
+    log(`Abgebrochene Fahrt gerettet: ${formatDuration(c.seconds)}, ${fmt1(c.km)} km.`);
+    toast(`Deine Fahrt vom ${new Date(draft.start).toLocaleDateString('de-CH')} wurde nicht beendet. Sie ist jetzt gespeichert (${formatDuration(c.seconds)}).`, 6000);
+    renderProgress(); renderClimb();
+  }
 
   // =========================================================================
   // Einstellungen
@@ -1880,7 +2283,7 @@ if (typeof document !== 'undefined') {
   }
 
   function renderAllForSettings() {
-    renderZones(); renderControls(); renderClimb(); renderWorkoutList(); renderCalib();
+    renderZones(); renderControls(); renderClimb(); renderWorkoutList(); renderCalib(); drawZoneBar(); renderLive(); drawTrend();
   }
 
   function bindSettings() {
@@ -1983,8 +2386,12 @@ if (typeof document !== 'undefined') {
   renderZones();
   renderControls();
   renderCalib();
+  drawZoneBar();
   renderLive();
   renderRide();
+  recoverDraft();
+  window.addEventListener('pagehide', () => saveDraft(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDraft(true); });
 
   ui.connectBtn.addEventListener('click', connect);
   ui.disconnectBtn.addEventListener('click', disconnect);
@@ -2002,7 +2409,24 @@ if (typeof document !== 'undefined') {
   $('woSkipBtn').addEventListener('click', skipSegment);
   $('woEndBtn').addEventListener('click', (e) => confirmTap(e.target, 'Wirklich beenden?', () => { finishWorkout(false); finishRide(); }));
   $('woGiveUpBtn').addEventListener('click', () => finishWorkout(true, true));
-  ui.rideEndBtn.addEventListener('click', (e) => confirmTap(e.target, 'Wirklich beenden?', () => { if (mode) stopResistance(true); finishRide(); }));
+  for (const b of [ui.rideEndBtn, $('rideEndBtn2')]) {
+    b.addEventListener('click', (e) => confirmTap(e.currentTarget, 'Wirklich beenden?', () => { if (mode) stopResistance(true); finishRide(); }));
+  }
+  $('sumDetailBtn').addEventListener('click', () => { if (lastRecord) { $('summary').hidden = true; openRideDetail(lastRecord); } });
+  $('sumFitBtn').addEventListener('click', () => { if (lastRecord) downloadFit(lastRecord); });
+  $('historyList').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-ride]');
+    if (li) openRideDetailById(li.dataset.ride);
+  });
+  $('historyList').addEventListener('keydown', (e) => {
+    const li = e.target.closest('li[data-ride]');
+    if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openRideDetailById(li.dataset.ride); }
+  });
+  $('rdClose').addEventListener('click', closeRideDetail);
+  $('rideDetail').addEventListener('click', (e) => { if (e.target.id === 'rideDetail') closeRideDetail(); });
+  $('rdFitBtn').addEventListener('click', () => { if (detailRecord) downloadFit(detailRecord); });
+  $('rdDeleteBtn').addEventListener('click', (e) => confirmTap(e.currentTarget, 'Wirklich löschen?', deleteDetailRide));
+  window.addEventListener('resize', () => { if (detailRecord && !$('rideDetail').hidden) drawDetailChart(); drawTrend(); });
   $('sumCloseBtn').addEventListener('click', () => { $('summary').hidden = true; });
   $('zwoInput').addEventListener('change', (e) => { if (e.target.files.length) importZwo(Array.from(e.target.files)); e.target.value = ''; });
   $('startRampLink').addEventListener('click', (e) => { e.preventDefault(); showTab('workouts'); startWorkout('ftp-rampentest'); });
@@ -2054,10 +2478,11 @@ if (typeof document !== 'undefined') {
     const big = e.shiftKey;
     if (e.key === 'Escape') {
       if (!$('climbIntro').hidden) { closeClimbIntro(); e.preventDefault(); }
+      else if (!$('rideDetail').hidden) { closeRideDetail(); e.preventDefault(); }
       else if (!$('summary').hidden) { $('summary').hidden = true; e.preventDefault(); }
       return;
     }
-    if (!$('climbIntro').hidden || !$('summary').hidden) return;
+    if (!$('climbIntro').hidden || !$('summary').hidden || !$('rideDetail').hidden) return;
     const tabs = ['ride', 'climbs', 'workouts', 'progress', 'settings'];
     if (/^[1-5]$/.test(e.key)) { showTab(tabs[Number(e.key) - 1]); e.preventDefault(); return; }
     if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); return; }
@@ -2108,6 +2533,21 @@ if (typeof document !== 'undefined') {
     climbJump(m, secs = 0) { if (cl) { cl.dist = Math.min(cl.climb.profile.length, cl.dist + m); cl.t += secs; while (cl.splits.length * 500 <= cl.dist) cl.splits.push(cl.t); } },
     get svCount() { return cl ? cl.svCount : -1; },
     get climb() { return cl && { id: cl.climb.id, dist: cl.dist, grade: cl.grade, length: cl.climb.profile.length }; },
-    addRideSeconds(s, watts = 200) { if (!ride) ride = newRide(); ride.seconds += s; ride.kJ += (watts * s) / 1000; ride.powerSum += watts * s; ride.km += s * 0.009; },
+    addRideSeconds(s, watts = 200) {
+      if (!ride) ride = newRide();
+      ride.seconds += s; ride.kJ += (watts * s) / 1000; ride.powerSum += watts * s;
+      // Spur nach vorne verlängern: Start s Sekunden früher, bisherige Punkte verschieben
+      const tr = ride.track;
+      ride.start = new Date(ride.start.getTime() - s * 1000); tr.start = ride.start.getTime();
+      const old = { t: tr.t.map((x) => x + s), p: tr.p, c: tr.c, s: tr.s, d: tr.d.map((x) => x + s * 9), a: tr.a };
+      tr.t = []; tr.p = []; tr.c = []; tr.s = []; tr.d = []; tr.a = [];
+      for (let i = 0; i < s; i++) {
+        const pw = watts * (1 + 0.35 * Math.sin(i / 40)) ;
+        trackPush(tr, { t: i, power: pw, cadence: 80 + 10 * Math.sin(i / 25), speed: 32.4, dist: i * 9, alt: null });
+      }
+      for (const k of ['t', 'p', 'c', 's', 'd', 'a']) tr[k].push(...old[k]);
+      ride.km += s * 0.009;
+    },
+    recoverDraft, get lastRecord() { return lastRecord; },
   };
 }

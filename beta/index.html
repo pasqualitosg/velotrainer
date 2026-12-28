@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -71,40 +71,56 @@
     </div>
   </section>
 
-  <!-- Live-Werte -->
-  <section class="live" aria-label="Messwerte">
-    <div class="live-box live-power">
-      <div class="live-value" id="power">--</div>
-      <div class="live-unit">Watt</div>
-    </div>
-    <div class="live-box">
-      <div class="live-value" id="cadence">--</div>
-      <div class="live-unit">U/min</div>
-    </div>
-    <div class="live-box">
-      <div class="live-value" id="speed">--</div>
-      <div class="live-unit">km/h</div>
-    </div>
-  </section>
-
-  <!-- Fahrzeit und Kilometer: immer sichtbar, rechts daneben während der Fahrt kJ, Hm und Beenden -->
-  <section id="rideBar" class="ride is-idle" aria-label="Diese Fahrt">
-    <div class="live-box ride-box">
-      <div class="ride-value" id="rideTime">0:00</div>
-      <div class="live-unit" id="rideTimeLabel">Fahrzeit</div>
-    </div>
-    <div class="live-box ride-box">
-      <div class="ride-value" id="rideKm">0.0</div>
-      <div class="live-unit">km gefahren</div>
-    </div>
-    <div id="rideSide" class="ride-side" hidden>
-      <span class="ride-hm"><b id="rideHm">+0</b> Hm</span>
-      <span><b id="rideKj">0</b> kJ</span>
-      <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small">Beenden</button>
-    </div>
-  </section>
+    <!-- Laptop: Verlauf der letzten Minuten -->
+    <section class="trend desk-only" aria-label="Verlauf">
+      <div class="trend-head"><span>Verlauf</span><span id="trendInfo" class="trend-info">letzte 10 Min.</span></div>
+      <canvas id="trendChart" class="trend-chart" height="150"></canvas>
+      <div class="trend-legend"><span class="lg-power">Watt</span><span class="lg-cad">Kadenz</span></div>
+    </section>
     <p class="keys desk-only"><kbd>↑</kbd> <kbd>↓</kbd> Watt oder Steigung, mit <kbd>Shift</kbd> grössere Schritte<br><kbd>Leertaste</kbd> Pause, <kbd>F</kbd> Vollbild, <kbd>1</kbd> bis <kbd>5</kbd> Bereiche</p>
   </aside>
+
+  <!-- Cockpit: Live-Werte und diese Fahrt (Laptop: in der Mitte) -->
+  <section id="cockpit" class="cockpit" aria-label="Cockpit">
+    <div class="live" aria-label="Messwerte">
+      <div class="live-box live-power" id="powerBox">
+        <div class="live-value" id="power">--</div>
+        <div class="live-unit">Watt</div>
+        <div class="pz desk-only" aria-hidden="true">
+          <div id="pzBar" class="pz-bar"></div>
+          <span id="pzTarget" class="pz-target" hidden></span>
+          <span id="pzNow" class="pz-now" hidden></span>
+        </div>
+        <div id="powerZone" class="pz-label desk-only">Zone erscheint beim Treten</div>
+      </div>
+      <div class="live-box live-cad">
+        <div class="live-value" id="cadence">--</div>
+        <div class="live-unit">U/min</div>
+      </div>
+      <div class="live-box live-spd">
+        <div class="live-value" id="speed">--</div>
+        <div class="live-unit">km/h</div>
+      </div>
+    </div>
+
+    <!-- Fahrzeit, Kilometer, Höhenmeter: immer sichtbar -->
+    <div id="rideBar" class="ride is-idle" aria-label="Diese Fahrt">
+      <div class="live-box ride-box ride-time">
+        <div class="ride-value" id="rideTime">0:00</div>
+        <div class="live-unit" id="rideTimeLabel">Fahrzeit</div>
+        <button id="rideEndBtn2" type="button" class="btn btn-quiet btn-small ride-end-desk desk-only" hidden>Beenden</button>
+      </div>
+      <div class="live-box ride-box ride-km">
+        <div class="ride-value" id="rideKm">0.0</div>
+        <div class="live-unit">km gefahren</div>
+      </div>
+      <div class="live-box ride-box ride-hm">
+        <div class="ride-value"><span id="rideHm">+0</span></div>
+        <div class="live-unit">Höhenmeter<span class="ride-kj">, <b id="rideKj">0</b> kJ</span></div>
+      </div>
+      <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small ride-end">Beenden</button>
+    </div>
+  </section>
 
   <main>
     <!-- ===================== Fahren ===================== -->
@@ -281,6 +297,7 @@
       <ol id="passList" class="passes"></ol>
 
       <h3>Letzte Fahrten</h3>
+      <p class="hint hint-left">Tipp auf eine Fahrt für Kurven, Bestwerte und den FIT-Export für Strava oder Garmin.</p>
       <ul id="historyList" class="history"></ul>
     </section>
 
@@ -425,6 +442,38 @@
     </div>
   </div>
 
+  <!-- Auswertung einer Fahrt -->
+  <div id="rideDetail" class="overlay" hidden>
+    <div class="sheet sheet-detail" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
+      <button id="rdClose" type="button" class="sheet-close" aria-label="Schliessen">×</button>
+      <h2 id="rdTitle">Fahrt</h2>
+      <div id="rdDate" class="rd-date"></div>
+      <div id="rdStats" class="rd-stats"></div>
+      <div id="rdCharts" class="rd-charts">
+        <div class="rd-chart-wrap">
+          <canvas id="rdChart" class="rd-chart"></canvas>
+          <div id="rdCursor" class="rd-cursor" hidden></div>
+        </div>
+      </div>
+      <div class="rd-cols">
+        <div>
+          <h3>Bestwerte</h3>
+          <div id="rdBest" class="rd-best"></div>
+        </div>
+        <div>
+          <h3>Zeit in den Zonen</h3>
+          <div id="rdZones" class="rd-zones"></div>
+        </div>
+      </div>
+      <div id="rdNote" class="hint hint-left"></div>
+      <div class="rd-actions">
+        <button id="rdFitBtn" type="button" class="btn btn-primary">FIT-Datei herunterladen</button>
+        <button id="rdDeleteBtn" type="button" class="btn btn-quiet btn-small">Fahrt löschen</button>
+      </div>
+      <p class="hint hint-left">Für Strava: auf strava.com oben rechts auf «+» und «Datei hochladen», dann die FIT-Datei wählen. Garmin Connect: «Importieren», «Daten».</p>
+    </div>
+  </div>
+
   <!-- Zusammenfassung nach der Fahrt -->
   <div id="summary" class="overlay" hidden>
     <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
@@ -439,16 +488,21 @@
       <div id="sumClimb" class="sum-ftp" hidden></div>
       <div id="sumStamp" class="sum-stamp" hidden></div>
       <div id="sumBadges" class="sum-badges"></div>
+      <div id="sumRideActions" class="sum-actions" hidden>
+        <button id="sumDetailBtn" type="button" class="btn btn-quiet">Auswertung ansehen</button>
+        <button id="sumFitBtn" type="button" class="btn btn-quiet">FIT herunterladen</button>
+      </div>
       <button id="sumCloseBtn" type="button" class="btn btn-primary btn-wide">Weiter</button>
     </div>
   </div>
 
-  <script src="ftms.js?v=11"></script>
-  <script src="workouts.js?v=11"></script>
-  <script src="game.js?v=11"></script>
-  <script src="climbs.js?v=11"></script>
-  <script src="landscape.js?v=11"></script>
-  <script src="streetview.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="ftms.js?v=12"></script>
+  <script src="workouts.js?v=12"></script>
+  <script src="game.js?v=12"></script>
+  <script src="climbs.js?v=12"></script>
+  <script src="landscape.js?v=12"></script>
+  <script src="streetview.js?v=12"></script>
+  <script src="rides.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

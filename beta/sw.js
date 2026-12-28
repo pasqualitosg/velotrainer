@@ -2,9 +2,9 @@
 // Service Worker: App läuft auch ohne Internet und lässt sich installieren.
 // Immer zuerst das Netz fragen (damit Updates sofort ankommen), nur offline aus dem Speicher.
 // Fremde Adressen (Google Street View, Karten- und Höhendienste) werden NIE gespeichert.
-const CACHE = 'velotrainer-beta-v11';
-const FILES = ['./', './index.html', './style.css?v=11', './ftms.js?v=11', './workouts.js?v=11', './game.js?v=11',
-  './climbs.js?v=11', './landscape.js?v=11', './streetview.js?v=11', './app.js?v=11', './manifest.webmanifest', './icons/icon-192.png'];
+const CACHE = 'velotrainer-beta-v12';
+const FILES = ['./', './index.html', './style.css?v=12', './ftms.js?v=12', './workouts.js?v=12', './game.js?v=12',
+  './climbs.js?v=12', './landscape.js?v=12', './streetview.js?v=12', './rides.js?v=12', './app.js?v=12', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

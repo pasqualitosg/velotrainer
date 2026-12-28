@@ -220,7 +220,7 @@ function evaluateRide(profile, ride, opts = {}) {
 
   const after = levelInfo(p.totalHm);
   const summary = {
-    date: now.toISOString(), seconds: ride.seconds, km: ride.km, kJ: ride.kJ,
+    id: ride.id || null, date: now.toISOString(), seconds: ride.seconds, km: ride.km, kJ: ride.kJ,
     avgPower: ride.avgPower, hm: Math.round(hm), stars,
     workout: ride.workout ? ride.workout.name : ride.climb ? ride.climb.name : null,
   };

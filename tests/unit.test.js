@@ -7,6 +7,7 @@ const g = require('../beta/game.js');
 const c = require('../beta/climbs.js');
 global.haversine = c.haversine;            // streetview.js nutzt haversine aus climbs.js
 const sv = require('../beta/streetview.js');
+const rd = require('../beta/rides.js');
 
 let passed = 0;
 const pending = [];
@@ -294,6 +295,57 @@ test('Street View: Blickrichtung und Bild-URL', () => {
   assert.ok(f.url.startsWith('https://maps.googleapis.com/maps/api/streetview?'));
   assert.ok(f.url.includes('key=KEY123') && f.url.includes('return_error_code=true') && f.url.includes('source=outdoor'));
   near(f.heading, 0, 1);
+});
+
+// --- Fahrten: Aufzeichnung, Auswertung, FIT --------------------------------
+function sampleTrack() {
+  const tr = rd.trackNew(Date.UTC(2026, 11, 28, 16, 0, 0));
+  let d = 0;
+  for (let t = 0; t < 1500; t++) {
+    if (t >= 600 && t < 700) continue;           // 100 s Pause
+    const p = t < 300 ? 150 : t < 900 ? 250 : 180;
+    d += 9;
+    rd.trackPush(tr, { t, power: p, cadence: 90, speed: 32.4, dist: d, alt: t >= 900 ? 500 + (t - 900) * 0.1 : null });
+  }
+  return tr;
+}
+test('Spur: gleiche Sekunde ersetzt, Pause erkannt', () => {
+  const tr = rd.trackNew(0);
+  rd.trackPush(tr, { t: 0, power: 100 }); rd.trackPush(tr, { t: 0.2, power: 120 }); rd.trackPush(tr, { t: 1, power: 130 });
+  rd.trackPush(tr, { t: 0.4, power: 999 });  // Rückwärts: ignoriert
+  rd.trackPush(tr, { t: 9, power: 140 });
+  assert.deepEqual(tr.p, [120, 130, 140]);
+  assert.equal(rd.trackSegments(tr).length, 2);
+});
+test('Auswertung: Mittel, NP, Bestwerte, Zonen, Aufstieg', () => {
+  const a = rd.analyzeTrack(sampleTrack(), 200, w.ZONES);
+  assert.equal(a.seconds, 1400);
+  assert.equal(a.pauses, 1);
+  near(a.avgPower, (300 * 150 + 300 * 250 + 200 * 250 + 600 * 180) / 1400, 1e-9);
+  assert.ok(a.np > a.avgPower && a.np < 250);
+  assert.equal(a.best[0].watts, 250);
+  near(a.best[3].watts, (100 * 150 + 500 * 250 + 600 * 180) / 1200);
+  assert.equal(a.zones.reduce((x, z) => x + z.seconds, 0), 1400);
+  assert.equal(a.zones[2].seconds, 300);   // 150 W = 75 % FTP → Zone 3 (Grenze gehört nach oben)
+  near(a.ascent, 59.9, 1.1);
+  assert.ok(a.tss > 0 && a.intensity > 0.9);
+});
+test('FIT: Kopf, Länge und Prüfsumme stimmen', () => {
+  const tr = sampleTrack();
+  const b = rd.buildFitFile({ start: tr.start, track: tr, ftp: 200 });
+  assert.equal(b[0], 14);
+  assert.equal(String.fromCharCode(b[8], b[9], b[10], b[11]), '.FIT');
+  const size = b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24);
+  assert.equal(b.length, 14 + size + 2);
+  assert.equal(rd.fitCrcOf(b, 0, 12), b[12] | (b[13] << 8));
+  assert.equal(rd.fitCrcOf(b), 0);   // CRC über alles inkl. Prüfsumme = 0
+  assert.equal(rd.fitTime(Date.UTC(1989, 11, 31) + 1000), 1);
+  assert.throws(() => rd.buildFitFile({ start: 0, track: rd.trackNew(0) }));
+  assert.ok(rd.fitFileName({ start: tr.start, name: 'Klausenpass (Linthal)' }).endsWith('Klausenpass Linthal.fit'));
+});
+test('Verdichten für Diagramme', () => {
+  assert.deepEqual(rd.downsample([1, 2, 3, 4], 2), [1.5, 3.5]);
+  assert.deepEqual(rd.downsample([null, null, 4, 6], 2), [null, 5]);
 });
 
 Promise.all(pending).then(() => console.log(`${passed} Tests bestanden${process.exitCode ? ', es gibt Fehler' : ''}.`));

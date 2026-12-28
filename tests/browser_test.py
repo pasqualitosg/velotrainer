@@ -63,7 +63,7 @@ def main():
         page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text}') if m.type == 'error' and 'fonts.g' not in m.text else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 11 angezeigt', page.inner_text('#appVersion') == '11')
+        check('Version 12 angezeigt', page.inner_text('#appVersion') == '12')
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         check('Fahrzeit und Kilometer schon vor der Fahrt sichtbar', page.is_visible('#rideTime') and page.is_visible('#rideKm') and page.inner_text('#rideTime') == '0:00' and page.is_hidden('#rideEndBtn'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
@@ -160,12 +160,40 @@ def main():
         sum_text = page.inner_text('#summary')
         check('Abzeichen «Nach Plan» verdient', 'Nach Plan' in sum_text)
         page.screenshot(path=str(SHOTS / '07_summary.png'), full_page=False)
-        page.click('#sumCloseBtn')
+        check('Zusammenfassung bietet Auswertung und FIT an', page.is_visible('#sumDetailBtn') and page.is_visible('#sumFitBtn'))
+        rec_n = page.evaluate('window.__vt.lastRecord && window.__vt.lastRecord.track.t.length')
+        check(f'Fahrt sekundengenau aufgezeichnet ({rec_n} Messpunkte)', rec_n and rec_n >= 600)
+        with page.expect_download() as dl_info:
+            page.click('#sumFitBtn')
+        dl = dl_info.value
+        fit_path = SHOTS / 'test.fit'
+        dl.save_as(str(fit_path))
+        fit = fit_path.read_bytes()
+        check(f'FIT-Datei heruntergeladen ({dl.suggested_filename}, {len(fit)} Byte)', dl.suggested_filename.endswith('.fit') and fit[8:12] == b'.FIT' and len(fit) > 5000)
+        page.click('#sumDetailBtn')
+        page.wait_for_timeout(600)
+        check('Auswertung mit Kurven geöffnet', page.is_visible('#rideDetail') and page.evaluate("document.getElementById('rdChart').height") > 200)
+        detail_text = page.inner_text('#rideDetail')
+        check('Auswertung zeigt NP, TSS, Bestwerte und Zonen', all(x in detail_text for x in ['NP', 'TSS', '1 Min.', 'Z2 Grundlage']))
+        box = page.locator('#rdChart').bounding_box()
+        page.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + 60)
+        page.wait_for_timeout(200)
+        check('Werte unter dem Mauszeiger', page.is_visible('#rdCursor') and 'Watt' in page.inner_text('#rdCursor'))
+        page.screenshot(path=str(SHOTS / '07b_auswertung.png'), full_page=False)
+        page.click('#rdClose')
+        page.wait_for_timeout(300)
+        stored = page.evaluate("rideDbKeys().then(k => k.filter(x => x !== 'draft').length)")
+        check(f'Fahrt im Gerätespeicher ({stored})', stored == 1)
 
         # Erfolge
         page.click('.tabbar-btn[data-go="progress"]')
         page.wait_for_timeout(400)
         check('Erfolge zeigen 1 Fahrt', 'Fahrten' in page.inner_text('#totals'))
+        page.locator('#historyList li.has-detail').first.click()
+        page.wait_for_timeout(600)
+        check('Fahrt in «Letzte Fahrten» öffnet die Auswertung', page.is_visible('#rideDetail'))
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(200)
         page.screenshot(path=str(SHOTS / '08_erfolge.png'), full_page=True)
 
         # Einstellungen: FTP ändern
@@ -357,6 +385,12 @@ def main():
         check('Laptop: Tastenhilfe sichtbar', lap.is_visible('.keys'))
         lap.click('#demoBtn')
         lap.wait_for_timeout(1500)
+        bx = {k: lap.locator(sel).bounding_box() for k, sel in [('hm', '.ride-hm'), ('cad', '.live-cad'), ('pow', '#powerBox'), ('spd', '.live-spd'), ('km', '.ride-km'), ('time', '.ride-time')]}
+        cx = lambda b: b['x'] + b['width'] / 2
+        check('Laptop: Watt in der Mitte', abs(cx(bx['pow']) - 720) < 25)
+        check('Laptop: Höhenmeter, Kadenz, Watt, Tempo, Distanz in einer Reihe', bx['hm']['x'] < bx['cad']['x'] < bx['pow']['x'] < bx['spd']['x'] < bx['km']['x'] and max(abs(b['y'] - bx['pow']['y']) for b in (bx['hm'], bx['cad'], bx['spd'], bx['km'])) < 5)
+        check('Laptop: Fahrzeit über der Leistung', bx['time']['y'] + bx['time']['height'] <= bx['pow']['y'] + 2 and abs(cx(bx['time']) - 720) < 25)
+        check('Laptop: Verlauf in der Seitenleiste', lap.is_visible('#trendChart'))
         lap.keyboard.press('ArrowUp'); lap.keyboard.press('Shift+ArrowUp')
         lap.wait_for_timeout(200)
         check('Laptop: Pfeiltasten ändern die Zielwatt (100 → 160)', lap.evaluate('window.__vt.state.targetWatt') == 160)
@@ -366,6 +400,8 @@ def main():
         lap.keyboard.press(' ')
         lap.wait_for_timeout(800)
         check('Laptop: Leertaste stoppt den Widerstand', lap.evaluate('window.__vt.state.mode') is None)
+        lap.wait_for_timeout(2500)
+        check('Laptop: Zone zur Leistung angezeigt', 'Zone' in lap.inner_text('#powerZone'))
         lap.screenshot(path=str(SHOTS / '24_laptop_fahren.png'))
         lap.keyboard.press('2')
         lap.wait_for_timeout(600)
@@ -391,6 +427,18 @@ def main():
         check('Offline-Modus (Service Worker) registriert', 'Offline-Modus bereit' in lap.inner_text('#log'))
         mf = lap.evaluate("fetch('manifest.webmanifest').then(r => r.json()).then(j => j.name)")
         check('App-Manifest vorhanden', mf == 'Velotrainer Beta')
+        # Abgebrochene Fahrt (Seite geschlossen) wird beim nächsten Start gerettet
+        lap.click('#demoBtn')
+        lap.wait_for_timeout(500)
+        before = lap.evaluate('window.__vt.state.profile.rides')
+        lap.evaluate('''() => { const tr = trackNew(Date.now() - 200000); for (let t = 0; t < 180; t++) trackPush(tr, { t, power: 150, cadence: 85, speed: 30, dist: t * 8.3 });
+          return rideDbPut({ id: 'draft', rideId: 'r123', start: tr.start, name: 'Freie Fahrt', ftp: 200, mass: 90, track: tr,
+            counters: { id: 'r123', seconds: 180, kJ: 27, km: 1.5, maxPower: 150, steepSeconds: 0, cadence95Seconds: 0, startHour: 10, avgPower: 150 } }); }''')
+        lap.reload()
+        lap.wait_for_timeout(1500)
+        after = lap.evaluate('window.__vt.state.profile.rides')
+        saved = lap.evaluate("rideDbGet('r123').then(r => Boolean(r && r.recovered))")
+        check(f'Abgebrochene Fahrt gerettet ({before} → {after} Fahrten)', after == before + 1 and saved)
         browser.close()
     httpd.shutdown()
 
