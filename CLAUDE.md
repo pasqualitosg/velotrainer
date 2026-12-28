@@ -65,7 +65,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
 - **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6** (Root), **10** (Beta).
+- Aktuelle Version: **6** (Root), **11** (Beta).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -112,6 +112,7 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 
 ### Fahrt und Spiel
 - Eine Fahrt startet automatisch beim ersten Treten (Kadenz > 0 oder > 5 W) und endet mit «Beenden», Trennen oder Ende des Workouts. Unter 60 s wird nicht gezählt.
+- **Fahrzeit und Kilometer (ab Version 11):** zwei grosse Felder unter den Live-Werten (`#rideBar`), auch vor der Fahrt sichtbar (0:00 / 0.0; auf dem Handy dann nur im Reiter «Fahren»). Die Fahrzeit zählt nur, solange man tritt; im Stillstand steht «Fahrzeit (Pause)». An einem Pass kommen die Kilometer aus der gefahrenen Strecke am Pass (`cl.dist`), sonst aus dem Tempo des Trainers. «Passzeit» unter dem Profil = nur die Zeit am Pass, ohne Einfahren.
 - Aufzeichnung im Sekundentakt (setInterval 1 s mit gemessener Zeit), nicht pro Paket (Pakete kommen doppelt).
 - Sterne: Anteil der Zeit im Zielbereich (±10 %, mind. ±10 W; die ersten 5 s nach Zielwechsel zählen nicht): ≥ 90 % ★★★, ≥ 75 % ★★, ≥ 50 % ★, nur wenn das Workout fertig gefahren wurde. Bonus-Höhenmeter +5/10/20 %.
 - Speicher: `localStorage` `vt.settings`, `vt.profile` (inkl. `climbs` = Bestzeiten), `vt.workouts` (importierte), `vt.best` (beste Sterne je Workout), `vt.climbreal` (echte Profile aus GPX je Pass), `vt.customclimbs` (eigene GPX-Strecken). Nur auf dem Gerät.
@@ -119,5 +120,5 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 
 ## Tests
 - `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX, echte Strecke (nachgebildete Dienste), Medaillen, Street-View-URLs (36 Tests).
-- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft, dazu Laptop-Ansicht 1440×900 (zwei Spalten, Tastatur, Service Worker, Manifest) (50 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
+- `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft, dazu Laptop-Ansicht 1440×900 (zwei Spalten, Tastatur, Service Worker, Manifest) (55 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
 - `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).

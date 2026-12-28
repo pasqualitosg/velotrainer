@@ -132,14 +132,23 @@ a { color: var(--glacier); }
 .live-unit { color: var(--mist); font-size: 0.85rem; margin-top: 0.15rem; }
 
 /* --- Laufende Fahrt ---------------------------------------------------------- */
-.ride {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
-  margin: 0.6rem 1rem 0; padding: 0.45rem 0.6rem 0.45rem 0.9rem; border-radius: var(--r-md);
-  border: 1px solid var(--line);
+.ride { display: grid; grid-template-columns: 1.25fr 1fr auto; gap: 0.5rem; margin: 0.5rem 1rem 0; }
+.ride.is-idle { grid-template-columns: 1fr 1fr; }
+.ride-box { display: grid; align-content: center; min-width: 0; }
+.ride-value {
+  font-family: var(--num); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-size: clamp(1.7rem, 8.4vw, 2.8rem);
 }
-.ride-stats { display: flex; gap: 0.7rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--mist); }
-.ride-stats b { color: var(--snow); font-family: var(--num); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.ride.is-idle .ride-value, .ride.is-paused #rideTime { color: var(--mist); }
+.ride-side {
+  display: grid; grid-template-columns: auto auto; align-content: center; justify-content: space-between; align-items: baseline;
+  gap: 0.35rem 0.5rem; min-width: 6.2rem; font-size: 0.8rem; color: var(--mist); white-space: nowrap;
+}
+.ride-side b { color: var(--snow); font-family: var(--num); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.ride-side .btn { grid-column: 1 / -1; }
 .ride-hm b { color: var(--signal); }
+/* Auf dem Handy vor der Fahrt nur im Bereich «Fahren», sonst fehlt der Platz für die Listen */
+@media (max-width: 999px) { .ride.is-idle.is-other-tab { display: none; } }
 
 main { padding: 0 1rem; max-width: 760px; margin: 0 auto; }
 .tab { padding-top: 0.9rem; }

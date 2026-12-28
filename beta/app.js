@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js (vorher geladen)
 
@@ -458,6 +458,7 @@ if (typeof document !== 'undefined') {
   // Fahrt aufzeichnen (Sekundentakt)
   // =========================================================================
   let ride = null;
+  let rideMoving = false;      // tritt gerade; sonst steht die Fahrzeit still
   let lastTick = performance.now();
 
   function newRide() {
@@ -476,6 +477,7 @@ if (typeof document !== 'undefined') {
     // Keine Daten mehr seit 3 s → als Stillstand werten
     if (live.lastPacket && now - live.lastPacket > 3000) { live.power = 0; live.cadence = 0; live.speed = 0; renderLive(); }
     const moving = live.cadence > 0 || live.power > 5;
+    rideMoving = moving;
     if (live.cadence > 0) live.zeroCadenceSince = null;
     else if (live.zeroCadenceSince === null) live.zeroCadenceSince = now;
 
@@ -487,7 +489,8 @@ if (typeof document !== 'undefined') {
     if (ride && moving) {
       ride.seconds += dt;
       ride.kJ += (live.power * dt) / 1000;
-      ride.km += (live.speed * dt) / 3600;
+      // An einem Pass zählt die Strecke auf der Strasse (siehe climbTick), sonst das Tempo des Trainers
+      if (!cl) ride.km += (live.speed * dt) / 3600;
       ride.powerSum += live.power * dt;
       ride.maxPower = Math.max(ride.maxPower, live.power);
       if ((mode === 'sim' && grade >= 6) || (cl && cl.grade >= 6)) ride.steepSeconds += dt;
@@ -501,10 +504,14 @@ if (typeof document !== 'undefined') {
   function rideHm() { return ride ? hmFromWork(ride.kJ, settings.mass) : 0; }
 
   function renderRide() {
-    ui.rideBar.hidden = !ride;
+    const paused = Boolean(ride) && !rideMoving;
+    ui.rideBar.classList.toggle('is-idle', !ride);
+    ui.rideBar.classList.toggle('is-paused', paused);
+    $('rideSide').hidden = !ride;
+    $('rideTimeLabel').textContent = paused ? 'Fahrzeit (Pause)' : 'Fahrzeit';
+    ui.rideTime.textContent = formatDuration(ride ? ride.seconds : 0);
+    ui.rideKm.textContent = fmt1(ride ? ride.km : 0);
     if (ride) {
-      ui.rideTime.textContent = formatDuration(ride.seconds);
-      ui.rideKm.textContent = fmt1(ride.km);
       ui.rideKj.textContent = fmtInt(ride.kJ);
       ui.rideHm.textContent = `+${fmtInt(rideHm())}`;
     }
@@ -1315,6 +1322,7 @@ if (typeof document !== 'undefined') {
     if (cl.v < 0.05) cl.v = 0;
     const before = cl.dist;
     cl.dist = Math.min(prof.length, cl.dist + cl.v * dt);
+    if (ride) ride.km += (cl.dist - before) / 1000;
     if (cl.v > 0.2) cl.t += dt;
     while (cl.splits.length * 500 <= cl.dist && cl.splits.length * 500 > before - 0.001) {
       // Zeit linear auf die 500-m-Marke interpolieren
@@ -1731,6 +1739,7 @@ if (typeof document !== 'undefined') {
   function showTab(name) {
     $$('.tab').forEach((t) => { t.hidden = t.dataset.tab !== name; });
     $$('.tabbar-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.go === name));
+    ui.rideBar.classList.toggle('is-other-tab', name !== 'ride');
     if (name === 'workouts') renderWorkoutList();
     if (name === 'climbs') renderClimbList();
     if (name === 'ride' && cl) requestAnimationFrame(() => { cl.view.resize(); drawClimbProfile(); });

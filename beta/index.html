@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header class="top">
@@ -87,15 +87,21 @@
     </div>
   </section>
 
-  <!-- Laufende Fahrt -->
-  <section id="rideBar" class="ride" hidden>
-    <div class="ride-stats">
-      <span><b id="rideTime">0:00</b> Zeit</span>
-      <span><b id="rideKm">0.0</b> km</span>
-      <span><b id="rideKj">0</b> kJ</span>
-      <span class="ride-hm"><b id="rideHm">+0</b> Hm</span>
+  <!-- Fahrzeit und Kilometer: immer sichtbar, rechts daneben während der Fahrt kJ, Hm und Beenden -->
+  <section id="rideBar" class="ride is-idle" aria-label="Diese Fahrt">
+    <div class="live-box ride-box">
+      <div class="ride-value" id="rideTime">0:00</div>
+      <div class="live-unit" id="rideTimeLabel">Fahrzeit</div>
     </div>
-    <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small">Beenden</button>
+    <div class="live-box ride-box">
+      <div class="ride-value" id="rideKm">0.0</div>
+      <div class="live-unit">km gefahren</div>
+    </div>
+    <div id="rideSide" class="ride-side" hidden>
+      <span class="ride-hm"><b id="rideHm">+0</b> Hm</span>
+      <span><b id="rideKj">0</b> kJ</span>
+      <button id="rideEndBtn" type="button" class="btn btn-quiet btn-small">Beenden</button>
+    </div>
   </section>
     <p class="keys desk-only"><kbd>↑</kbd> <kbd>↓</kbd> Watt oder Steigung, mit <kbd>Shift</kbd> grössere Schritte<br><kbd>Leertaste</kbd> Pause, <kbd>F</kbd> Vollbild, <kbd>1</kbd> bis <kbd>5</kbd> Bereiche</p>
   </aside>
@@ -173,7 +179,7 @@
         </div>
         <canvas id="climbProfile" class="cl-profile" height="70"></canvas>
         <div class="cl-stats">
-          <span><b id="clTime">0:00</b> Zeit</span>
+          <span><b id="clTime">0:00</b> Passzeit</span>
           <span><b id="clAlt">0</b> m ü. M.</span>
           <span><b id="clSpeed">0.0</b> km/h</span>
           <span><b id="clNext">0.0</b> % nächste 500 m</span>
@@ -437,12 +443,12 @@
     </div>
   </div>
 
-  <script src="ftms.js?v=10"></script>
-  <script src="workouts.js?v=10"></script>
-  <script src="game.js?v=10"></script>
-  <script src="climbs.js?v=10"></script>
-  <script src="landscape.js?v=10"></script>
-  <script src="streetview.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="ftms.js?v=11"></script>
+  <script src="workouts.js?v=11"></script>
+  <script src="game.js?v=11"></script>
+  <script src="climbs.js?v=11"></script>
+  <script src="landscape.js?v=11"></script>
+  <script src="streetview.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
