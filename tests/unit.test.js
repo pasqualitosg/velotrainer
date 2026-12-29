@@ -1,15 +1,17 @@
 'use strict';
-// Unit-Tests für die Beta (ohne Browser). Start: node tests/unit.test.js
+// Unit-Tests (ohne Browser). Start: node tests/unit.test.js        → Beta
+//                                   node tests/unit.test.js haupt  → Hauptversion
+const APP = process.argv[2] === 'haupt' ? '..' : '../beta';
 const assert = require('node:assert/strict');
-const f = require('../beta/ftms.js');
-const w = require('../beta/workouts.js');
-const g = require('../beta/game.js');
-const c = require('../beta/climbs.js');
+const f = require(`${APP}/ftms.js`);
+const w = require(`${APP}/workouts.js`);
+const g = require(`${APP}/game.js`);
+const c = require(`${APP}/climbs.js`);
 global.haversine = c.haversine;            // streetview.js nutzt haversine aus climbs.js
-const sv = require('../beta/streetview.js');
-const rd = require('../beta/rides.js');
-const wr = require('../beta/worlds.js');
-const { WORLD_SCENES } = require('../beta/worldscenes.js');
+const sv = require(`${APP}/streetview.js`);
+const rd = require(`${APP}/rides.js`);
+const wr = require(`${APP}/worlds.js`);
+const { WORLD_SCENES } = require(`${APP}/worldscenes.js`);
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -375,7 +377,7 @@ test('Weltreise: Ein- und Ausrollen, vernünftige Zielwerte', () => {
   }
 });
 test('Weltreise: Stationen, Szenen, Bilder und Symbole vollständig', () => {
-  const dir = path.join(__dirname, '../beta/worlds');
+  const dir = path.join(__dirname, APP, 'worlds');
   for (const r of wr.WORLD_RIDES) {
     const sc = WORLD_SCENES[r.id];
     assert.ok(sc, r.id);
@@ -426,7 +428,7 @@ test('Weltreise: Reisepass und nächste Etappe', () => {
   assert.equal(wr.nextWorldRide(all), null);
 });
 test('Versionsnummern überall gleich, alle Dateien im Offline-Speicher vorhanden', () => {
-  const beta = path.join(__dirname, '../beta'); const read = (n) => fs.readFileSync(path.join(beta, n), 'utf8');
+  const beta = path.join(__dirname, APP); const read = (n) => fs.readFileSync(path.join(beta, n), 'utf8');
   const v = read('app.js').match(/const APP_VERSION = (\d+)/)[1];
   const html = read('index.html');
   const used = [...html.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=(\d+)"/g)];
@@ -434,6 +436,9 @@ test('Versionsnummern überall gleich, alle Dateien im Offline-Speicher vorhande
   for (const m of used) assert.equal(m[2], v, m[1]);
   const sw = read('sw.js');
   assert.ok(new RegExp(`v${v}\\b`).test(sw.match(/CACHE = .*/)[0]));
+  // Beta und Hauptversion brauchen getrennte Offline-Speicher, sonst löschen sie sich gegenseitig
+  assert.equal(sw.match(/PREFIX = '([^']+)'/)[1], APP === '..' ? 'velotrainer-main-' : 'velotrainer-beta-');
+  assert.equal(/Beta/.test(html), APP !== '..');
   for (const m of used) assert.ok(sw.includes(m[1]), `${m[1]} fehlt in sw.js`);
   for (const m of sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'\.\/([^'?]*)/g)) if (m[1]) assert.ok(fs.existsSync(path.join(beta, m[1])), m[1]);
 });

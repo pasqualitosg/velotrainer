@@ -4,12 +4,15 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 
 
 ## Stand / Phasen
 - **Phase 1 (fertig):** verbinden und Messwerte live anzeigen (Watt, Kadenz, Tempo).
-- **Phase 2a (fertig im Code, Version 6 im Root):** ERG-Modus per FTMS Control Point. Meilenstein-Test am Trainer (200 W bei 55/70/90 U/min) steht noch aus.
+- **Phase 2a (fertig im Code, Version 6, heute in `/v6`):** ERG-Modus per FTMS Control Point. Meilenstein-Test am Trainer (200 W bei 55/70/90 U/min) steht noch aus.
 - **Beta (`/beta`, ab Version 7, 26.12.2026):** Phase 2b (Steigung, Gewicht, Kalibrierung) + Phase 3 (Workouts, FTP/Zonen, .zwo-Import, FTP-Rampentest) + neues Design mit Spiel-Elementen. Ab Version 12 (28.12.2026) zusätzlich Phase 5 (Fahrten sekundengenau speichern, Auswertung, FIT-Export) und das Laptop-Cockpit. Ab Version 13 (29.12.2026) zusätzlich die «Weltreise»: neun geführte Fahrten in animierten 3D-Welten. Erste echte Fahrt mit Version 11 am Laptop am 28.12.2026 (30 Min., freie Fahrt); ERG, Steigung, Workouts, Kalibrierung am Trainer noch ungetestet.
-- Root (`/index.html`, `/app.js`, `/style.css`) = bewährte Version 6, **nicht ändern**, bis die Beta am Trainer getestet ist. Danach Beta in den Root übernehmen.
+- **Hauptversion (Root) = Version 14 seit 29.12.2026:** Inhalt der Beta Version 13, auf Wunsch des Nutzers übernommen, obwohl ERG, Steigung, Workouts, Kalibrierung und Weltreise am Trainer noch nicht getestet sind.
+- **`/v6`** = Sicherung der alten Hauptversion 6 (verbinden, Messwerte, ERG). Rückfall-Lösung, **nicht ändern**.
+- **Ablauf für neue Funktionen:** nur in `beta/` ändern und Version erhöhen → testen → wenn der Nutzer es freigibt `node tools/release.js` (kopiert `beta/` in den Root und ersetzt Name, Beta-Schild, Link und Offline-Speicher) → Tests mit `haupt` → Commit und Push. Dateien im Root **nie von Hand** ändern, sie werden überschrieben.
+- Hauptversion und Beta teilen sich `localStorage` und IndexedDB (gleiche Adresse): Fahrten, FTP und Erfolge gelten in beiden. Datenformate darum immer rückwärts-verträglich ändern. Die Offline-Speicher sind getrennt (`velotrainer-main-…` / `velotrainer-beta-…`).
 
 ## Technik
-- Reines HTML + JavaScript, **kein Framework, kein Build-Schritt**. Dateien: `index.html`, `app.js`, `style.css`.
+- Reines HTML + JavaScript, **kein Framework, kein Build-Schritt**. Dateien: siehe «Beta – Aufbau», im Root liegt dieselbe Struktur.
 - Verbindung per **Web Bluetooth** in Chrome (Windows). Benötigt Secure Context → muss über `http://localhost` laufen, nicht als `file://`.
 - UI-Sprache: Deutsch.
 
@@ -61,11 +64,11 @@ Web-App für den Hometrainer **Tacx Flux 2 Smart** (Bluetooth-Name `Tacx Flux-2 
 
 ## Versionsnummer (Cache-Busting) – bei JEDER Änderung beachten
 Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem Cache. Deshalb:
-- In `index.html` werden die Dateien mit Versionsnummer eingebunden: `style.css?v=N` und `app.js?v=N`.
-- In `app.js` steht dieselbe Nummer als `const APP_VERSION = N;`.
-- **Bei jeder Änderung an `index.html`, `app.js` oder `style.css` die Nummer an allen drei Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde).
+- In `beta/index.html` werden alle Dateien mit Versionsnummer eingebunden, z. B. `style.css?v=N` und `app.js?v=N`.
+- In `beta/app.js` steht dieselbe Nummer als `const APP_VERSION = N;`, in `beta/sw.js` im `CACHE`-Namen und in `FILES`.
+- **Bei jeder Änderung in `beta/` die Nummer an allen Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde). Der Root bekommt sie über `tools/release.js`.
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **6** (Root), **13** (Beta).
+- Aktuelle Version: **14** (Hauptversion im Root), **14** (Beta), **6** (`/v6`).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)
@@ -79,9 +82,9 @@ npx --yes http-server -p 8000 -c-1
 Dann in Chrome `http://localhost:8000` öffnen. (Python ist auf diesem Rechner nicht installiert, Node schon.)
 
 ## Test des Parsers
-`parseIndoorBikeData` ist (wie auch die übrigen Parser, `clampTarget` und `buildSetTargetPower`) in `app.js` per `module.exports` auch unter Node nutzbar:
+`parseIndoorBikeData` ist (wie auch die übrigen Parser und Befehle) in `ftms.js` per `module.exports` auch unter Node nutzbar:
 ```
-node -e "const {parseIndoorBikeData}=require('./app.js'); const b=new Uint8Array([0x44,0,0xe8,0x03,0xb4,0,0xc8,0]); console.log(parseIndoorBikeData(new DataView(b.buffer)))"
+node -e "const {parseIndoorBikeData}=require('./beta/ftms.js'); const b=new Uint8Array([0x44,0,0xe8,0x03,0xb4,0,0xc8,0]); console.log(parseIndoorBikeData(new DataView(b.buffer)))"
 ```
 
 
@@ -134,6 +137,7 @@ Online: https://pasqualitosg.github.io/velotrainer/beta/
 - Echte Höhendaten: Google Maps liefert Höhen nur über die kostenpflichtige Elevation API mit eigenem Schlüssel → stattdessen GPX-Import (swisstopo map.geo.admin.ch, Komoot, Bikemap). Später möglich: Höhen direkt im Handy-Browser von einer offenen Quelle laden.
 
 ## Tests
+- Beide Tests prüfen ohne Zusatz die Beta, mit dem Zusatz `haupt` die Hauptversion (`node tests/unit.test.js haupt`, `python3 tests/browser_test.py haupt`).
 - `node tests/unit.test.js` – Parser, Befehle, Gewichtskorrektur, .zwo-Import, Rampentest, Sterne, Stufen, Wochenserie, Abzeichen, Pässe, GPX, echte Strecke (nachgebildete Dienste), Medaillen, Street-View-URLs, Spur/Auswertung/FIT, Weltreise (Dauer, Belastung, Stationen, Strecke, Sammelstücke, Reisepass), gleiche Versionsnummern überall (48 Tests).
 - `python3 tests/browser_test.py` – headless Chrome (Playwright) in Handy-Grösse, Demo-Modus: ERG, Steigung, Kalibrierung, Import, Workout mit Auto-Pause, Zusammenfassung, Rampentest, Pass-Fahrt Klausen über die Startseite, GPX-Import, echte Strecke und Street View mit nachgebildeten Diensten (page.route), Stempelheft, dazu Laptop-Ansicht 1440×900 (Cockpit in der Mitte, Tastatur, Service Worker, Manifest), Aufzeichnung, Auswertung, FIT-Download, gerettete Fahrt, Weltreise (Liste, Rundflug, Fahrt, Sammelstück, Pause, Stempel; WebGL in Software über `GL_ARGS`, dauert darum ca. 4–5 Min.) (81 Prüfungen); Screenshots in `tests/screens/` (nicht eingecheckt). Braucht `pip install playwright` + `playwright install chromium`.
 - `window.__vt` in der Beta ist nur für diese Tests da (Zeit vorspulen, Stillstand simulieren).

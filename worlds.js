@@ -1,0 +1,408 @@
+'use strict';
+// ---------------------------------------------------------------------------
+// worlds.js – «Weltreise»: neun geführte Fahrten in neun Ländern (3 × 30, 45, 60 Min.).
+// Hier stehen Training, Geschichte und Streckenrechnung. Die Landschaften dazu
+// sind in worldscenes.js, gezeichnet wird in worldview.js.
+// Reine Funktionen und Daten, unter Node per require() testbar.
+//
+// Abschnitt = Workout-Segment (siehe workouts.js) mit zusätzlich:
+//   grade    sichtbare Steigung in % (der Trainer bleibt im ERG-Modus)
+//   cadence  empfohlene Kadenz
+// photo = Minute für die Postkarte, tour = Stationen im Rundflug, alt = Höhe am Start (m ü. M.)
+// ---------------------------------------------------------------------------
+
+const WORLD_LEVELS = ['', 'leicht', 'mittel', 'schwer'];
+
+// min Minuten, p = Anteil FTP oder [von, bis], grade in %, Beschriftung, Kadenz
+function wSeg(min, p, grade, label, cadence) {
+  const isRamp = Array.isArray(p);
+  return {
+    kind: isRamp ? 'ramp' : 'steady', duration: Math.round(min * 60),
+    from: isRamp ? p[0] : p, to: isRamp ? p[1] : p, unit: 'ftp', grade, label, cadence,
+  };
+}
+// Block mehrfach wiederholen: fn(i) liefert eine Liste von Segmenten
+function wRepeat(n, fn) { const out = []; for (let i = 0; i < n; i++) out.push(...fn(i)); return out; }
+
+const WORLD_RIDES = [
+  // ======================= 30 Minuten =======================
+  {
+    id: 'welt-toskana', country: 'Italien', code: 'IT', name: 'Goldene Hügel', region: 'Toskana', minutes: 30, level: 1,
+    focus: 'Grundlage mit zwei kleinen Hügeln',
+    text: 'Abendsonne über den Weinbergen, Heissluftballone am Himmel und am Ende ein Dorf voller Türme. Locker rollen und schauen.',
+    companion: { name: 'Giulia', jersey: '#2f8f5b', trim: '#f4f1e6' },
+    item: { kind: 'grapes', one: 'Traube', many: 'Trauben' },
+    scale: [0, 2, 4, 7, 9], root: 392,
+    segments: [
+      wSeg(5, [0.45, 0.62], 0.4, 'Einrollen', 85),
+      wSeg(4, 0.66, 1.2, 'Zwischen den Reben', 88),
+      wSeg(2, 0.74, 3.2, 'Erster Hügel', 82),
+      wSeg(3, 0.60, -1.4, 'Bergab ausruhen', 90),
+      wSeg(4, 0.68, 0.8, 'Durch den Mohn', 90),
+      wSeg(2, 0.76, 3.6, 'Zweiter Hügel', 82),
+      wSeg(3, 0.60, -1.6, 'Bergab ausruhen', 90),
+      wSeg(3, 0.70, 2.4, 'Hinauf zum Dorf', 85),
+      wSeg(4, [0.62, 0.42], 0.2, 'Ausrollen zur Piazza', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Weingut Casa Rossa', biome: 'reben', say: 'Buonasera! Ich bin Giulia. Wir rollen ganz gemütlich los.' },
+      { at: 6, name: 'Zypressenallee', biome: 'zypressen', say: 'Riechst du das? Rosmarin und warmer Stein.' },
+      { at: 13.5, name: 'Mohnfelder', biome: 'mohn', say: 'Schau nach oben, die Ballone sind gestartet.' },
+      { at: 20, name: 'Olivenhain', biome: 'oliven', say: 'Hier steht mancher Baum länger als das Dorf.' },
+      { at: 24.5, name: 'Dorf der Türme', biome: 'dorf', say: 'In San Gimignano standen einst rund 70 solcher Türme.' },
+    ],
+    says: [[9, 'Kleiner Hügel. Bleib locker im Oberkörper.'], [18, 'Noch ein Hügel, dann sehen wir das Dorf.'], [27.5, 'Gleich gibt es Gelato. Schön war das!']],
+    photo: 15.2, alt: 280, tour: [1, 8, 14.6, 22, 26],
+  },
+  {
+    id: 'welt-japan', country: 'Japan', code: 'JP', name: 'Kirschblüten am Fuji', region: 'Fünf-Seen-Gebiet', minutes: 30, level: 2,
+    focus: 'Vier Blöcke im Tempobereich, 85 bis 92 %',
+    text: 'Morgenröte am See, tausend rote Tore im Wald und ein Wettrennen gegen den Schnellzug. Vier Blöcke, die Spass machen.',
+    companion: { name: 'Yuki', jersey: '#e8e4ef', trim: '#d6336c' }, left: true,
+    item: { kind: 'sakura', one: 'Kirschblüte', many: 'Kirschblüten' },
+    scale: [0, 2, 3, 7, 8], root: 440,
+    segments: [
+      wSeg(5, [0.45, 0.72], 0.2, 'Einrollen am See', 88),
+      wSeg(4, 0.85, 1.8, 'Kirschblütenallee', 88),
+      wSeg(2, 0.55, -1.2, 'Durchatmen', 90),
+      wSeg(4, 0.88, 2.8, 'Weg der tausend Tore', 85),
+      wSeg(2, 0.55, -0.8, 'Bambuswald', 90),
+      wSeg(4, 0.90, 3.6, 'Anstieg zur Pagode', 80),
+      wSeg(2, 0.55, -2.4, 'Bergab durch die Teefelder', 92),
+      wSeg(3, 0.92, 0.2, 'Rennen gegen den Shinkansen', 95),
+      wSeg(4, [0.62, 0.42], 0, 'Ausrollen im Tempelgarten', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Morgen am See', biome: 'see', say: 'Ohayo! Ich bin Yuki. Dort vorne steht der Fuji, 3776 Meter hoch.' },
+      { at: 4.6, name: 'Kirschblütenallee', biome: 'sakura', say: 'Die Blüte dauert nur etwa eine Woche. Heute haben wir Glück.' },
+      { at: 10.8, name: 'Weg der tausend Tore', biome: 'torii', say: 'Jedes Tor hat jemand gestiftet, der einen Wunsch hatte.' },
+      { at: 15, name: 'Bambuswald', biome: 'bambus', say: 'Hör mal, wie der Bambus knarrt.' },
+      { at: 17.2, name: 'Pagoden-Anstieg', biome: 'pagode', say: 'Bis zur Pagode bleiben wir gleichmässig.' },
+      { at: 21.2, name: 'Teefelder', biome: 'tee', say: 'Gleich kommt der Shinkansen. Den schnappen wir uns!' },
+      { at: 26.2, name: 'Tempelgarten', biome: 'garten', say: 'Geschafft. Jetzt wartet ein Grüntee auf uns.' },
+    ],
+    says: [[8, 'Noch eine Minute unter den Blüten.'], [14, 'Letztes Stück im Tor-Tunnel.'], [24.6, 'Er zieht vorbei! Bleib dran!']],
+    photo: 7, alt: 830, tour: [1.2, 7, 12.4, 15.6, 19, 23.9, 27.4],
+  },
+  {
+    id: 'welt-island', country: 'Island', code: 'IS', name: 'Feuer und Eis', region: 'Süden und Hochland', minutes: 30, level: 3,
+    focus: 'VO2max: 5 × 2 Minuten bei 115 %',
+    text: 'Jedes Intervall startet mit einem Geysir. Danach geht es am speienden Vulkan vorbei, durch die Eishöhle und unter das Nordlicht.',
+    companion: { name: 'Einar', jersey: '#1f6fb2', trim: '#ff5a36' },
+    item: { kind: 'ember', one: 'Lavafunke', many: 'Lavafunken' },
+    scale: [0, 3, 5, 7, 10], root: 330,
+    segments: [
+      wSeg(5, [0.45, 0.78], 0.3, 'Einrollen am schwarzen Strand', 88),
+      wSeg(1, 0.95, 0.8, 'Vorbelastung', 92),
+      wSeg(2, 1.15, 0.8, 'Geysir 1 von 5', 95), wSeg(2, 0.5, 0, 'Durchatmen', 88),
+      wSeg(2, 1.15, 1.0, 'Geysir 2 von 5', 95), wSeg(2, 0.5, 0, 'Durchatmen', 88),
+      wSeg(2, 1.15, 1.6, 'Vulkan 3 von 5', 92), wSeg(2, 0.5, -0.6, 'Durchatmen', 88),
+      wSeg(2, 1.15, 1.2, 'Lavafeld 4 von 5', 95), wSeg(2, 0.5, 0, 'Durchatmen', 88),
+      wSeg(2, 1.15, 0.8, 'Eishöhle 5 von 5', 98), wSeg(2, 0.5, 0, 'Durchatmen', 88),
+      wSeg(4, [0.55, 0.4], 0, 'Ausrollen unter dem Nordlicht', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Schwarzer Strand', biome: 'strand', say: 'Ich bin Einar. Roll dich gut ein, danach wird es heiss.' },
+      { at: 5.4, name: 'Geysirfeld', biome: 'geysir', say: 'Wenn das Wasser hochschiesst, fahren wir los!' },
+      { at: 13, name: 'Am Vulkan', biome: 'lava', say: 'Keine Angst, die Lava fliesst auf die andere Seite.' },
+      { at: 21, name: 'Eishöhle', biome: 'eis', say: 'Der Gletscher Vatnajökull bedeckt rund 8 Prozent von Island.' },
+      { at: 24.6, name: 'Gletschersee', biome: 'nordlicht', say: 'Schau nach oben. Dafür hat es sich gelohnt.' },
+    ],
+    says: [[7.2, 'Halbzeit! Atme tief aus.'], [11.2, 'Stark. Schultern locker.'], [15.2, 'Mitte geschafft, jetzt nur noch zwei.'], [19.2, 'Noch eine Minute. Du hast das im Griff.'], [23.2, 'Letztes Intervall. Alles, was noch da ist!']],
+    photo: 27, alt: 12, tour: [1.4, 6.05, 10, 14.5, 22.4, 27],
+  },
+  // ======================= 45 Minuten =======================
+  {
+    id: 'welt-norwegen', country: 'Norwegen', code: 'NO', name: 'Mitternachtssonne', region: 'Lofoten', minutes: 45, level: 1,
+    focus: 'Ruhige Grundlage mit zwei Brücken',
+    text: 'Rote Fischerhütten, steile Berge und ein Wal, der neben dir auftaucht. Die Sonne geht hier im Sommer gar nicht unter.',
+    companion: { name: 'Ingrid', jersey: '#c8372d', trim: '#f5f3ee' },
+    item: { kind: 'shell', one: 'Muschel', many: 'Muscheln' },
+    scale: [0, 2, 4, 5, 7], root: 349,
+    segments: [
+      wSeg(7, [0.45, 0.64], 0, 'Einrollen am Hafen', 85),
+      wSeg(8, 0.67, 0.1, 'Am Fjord entlang', 88),
+      wSeg(3, 0.75, 2.2, 'Über die Brücke', 84),
+      wSeg(5, 0.62, -0.7, 'Hinunter zu den Inseln', 90),
+      wSeg(8, 0.69, 0, 'Inselhüpfen', 90),
+      wSeg(3, 0.77, 2.4, 'Zweite Brücke', 84),
+      wSeg(5, 0.62, -1.1, 'Birkenwiesen', 90),
+      wSeg(6, [0.62, 0.42], 0, 'Ausrollen am Strand', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Fischerdorf', biome: 'hafen', say: 'Hei! Ich bin Ingrid. Es ist fast Mitternacht und trotzdem hell.' },
+      { at: 6.5, name: 'Fjordstrasse', biome: 'fjord', say: 'Links das Meer, rechts die Wände. So mag ich es.' },
+      { at: 14.6, name: 'Bogenbrücke', biome: 'bruecke', say: 'Von oben sieht man bis zum offenen Meer.' },
+      { at: 18.4, name: 'Schäreninseln', biome: 'schaeren', say: 'Halt die Augen offen. Hier ziehen Buckelwale durch.' },
+      { at: 30.6, name: 'Zweite Brücke', biome: 'bruecke', say: 'Noch einmal hoch über das Wasser.' },
+      { at: 34.4, name: 'Birkenwiesen', biome: 'birken', say: 'Die Schafe haben hier Vortritt.' },
+      { at: 39.4, name: 'Weisser Strand', biome: 'sandstrand', say: 'Sieht aus wie die Karibik, hat aber zwölf Grad.' },
+    ],
+    says: [[11, 'An den Holzgestellen trocknet im Frühling der Stockfisch.'], [22.5, 'Da! Direkt neben uns!'], [27, 'Der Leuchtturm zeigt uns den Weg.'], [43, 'Takk for turen. Danke für die Fahrt.']],
+    photo: 23, alt: 5, tour: [0.9, 9, 16.6, 22.5, 33, 37, 41.5],
+  },
+  {
+    id: 'welt-marokko', country: 'Marokko', code: 'MA', name: 'Karawane der Sterne', region: 'Atlas und Sahara', minutes: 45, level: 2,
+    focus: 'Sweet Spot: 3 × 8 Minuten mit Dünenkuppen',
+    text: 'Von der Palmenoase durch die rote Schlucht in die Dünen. Mit jedem Block sinkt die Sonne, bis nur noch Laternen und Sterne leuchten.',
+    companion: { name: 'Amina', jersey: '#e2902f', trim: '#1d4f73' },
+    item: { kind: 'lantern', one: 'Laterne', many: 'Laternen' },
+    scale: [0, 1, 4, 5, 7], root: 294,
+    segments: [
+      wSeg(7, [0.45, 0.74], 0.4, 'Einrollen in der Oase', 86),
+      ...wRepeat(2, (i) => [wSeg(3, i ? 0.88 : 0.86, 1.4, i ? 'Kasbah-Tal, zweiter Teil' : 'Kasbah-Tal', 86), wSeg(1, i ? 0.98 : 0.96, 4.0, 'Kuppe hinauf', 80)]),
+      wSeg(3, 0.55, -2.0, 'Schatten geniessen', 90),
+      ...wRepeat(2, (i) => [wSeg(3, 0.88, 1.2, i ? 'Mit der Karawane' : 'Hinein in die Dünen', 86), wSeg(1, i ? 1.0 : 0.98, 4.4, 'Düne hinauf', 78)]),
+      wSeg(3, 0.55, -2.2, 'Sonnenuntergang', 90),
+      ...wRepeat(2, (i) => [wSeg(3, i ? 0.91 : 0.89, 1.0, i ? 'Unter den Sternen' : 'Blaue Stunde', 88), wSeg(1, i ? 1.02 : 1.0, 4.0, 'Düne hinauf', 80)]),
+      wSeg(3, 0.55, -1.6, 'Am Lagerfeuer vorbei', 90),
+      wSeg(5, [0.6, 0.4], 0, 'Ausrollen in der Medina', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Palmenoase', biome: 'oase', say: 'Salam! Ich bin Amina. Trink einen Schluck, es wird warm.' },
+      { at: 6.6, name: 'Tal der Kasbahs', biome: 'kasbah', say: 'Diese Burgen sind aus Lehm und Stroh gebaut.' },
+      { at: 16.4, name: 'Grosse Dünen', biome: 'duenen', say: 'Die Dünen hier werden bis zu 150 Meter hoch.' },
+      { at: 28, name: 'Nachtlager', biome: 'nacht', say: 'Jetzt wird es kühl und der Himmel geht auf.' },
+      { at: 39.6, name: 'Medina der Laternen', biome: 'medina', say: 'Willkommen im Lichtermeer. Der Minztee ist schon heiss.' },
+    ],
+    says: [[10.2, 'Kurze Kuppe. Gang drinlassen, ruhig treten.'], [22.2, 'Die Kamele nicken uns zu.'], [31, 'Siehst du die Milchstrasse?'], [36.2, 'Letzter Block. Gleich sind wir beim Feuer.']],
+    photo: 24, alt: 1100, tour: [2, 8.2, 20.2, 26, 31, 42.2],
+  },
+  {
+    id: 'welt-peru', country: 'Peru', code: 'PE', name: 'Strasse der Inka', region: 'Anden bei Cusco', minutes: 45, level: 3,
+    focus: 'Über und unter der Schwelle: 92 % und 108 % im Wechsel',
+    text: 'Aus dem heiligen Tal hinauf zu den Regenbogenbergen. Über dir kreisen Kondore, neben dir gucken Lamas. Das wird zäh und schön.',
+    companion: { name: 'Mateo', jersey: '#b5267b', trim: '#f2c200' },
+    item: { kind: 'sun', one: 'Inkasonne', many: 'Inkasonnen' },
+    scale: [0, 3, 5, 7, 10], root: 392,
+    segments: [
+      wSeg(8, [0.45, 0.8], 0.8, 'Einrollen im heiligen Tal', 86),
+      ...wRepeat(3, (i) => [wSeg(2, 0.92, 3.4, `Terrassen ${i + 1} von 3`, 82), wSeg(1, 1.08, 5.6, 'Steile Rampe', 78)]),
+      wSeg(4, 0.5, -1.8, 'Durchatmen', 90),
+      ...wRepeat(3, (i) => [wSeg(2, 0.92, 3.8, `Regenbogenberge ${i + 1} von 3`, 82), wSeg(1, 1.08, 6.0, 'Steile Rampe', 78)]),
+      wSeg(4, 0.5, -1.4, 'Durchatmen', 90),
+      ...wRepeat(2, (i) => [wSeg(2, 0.94, 4.0, `Kondorpass ${i + 1} von 2`, 82), wSeg(1, 1.1, 6.4, i ? 'Letzte Rampe!' : 'Steile Rampe', 78)]),
+      wSeg(5, [0.6, 0.4], -1.2, 'Ausrollen zur Ruinenstadt', 86),
+    ],
+    chapters: [
+      { at: 0, name: 'Heiliges Tal', biome: 'tal', say: 'Hola! Ich bin Mateo. Wir starten beim Fluss, danach geht es nur noch hoch.' },
+      { at: 7.4, name: 'Inka-Terrassen', biome: 'terrassen', say: 'Die Mauern halten seit über 500 Jahren, ganz ohne Mörtel.' },
+      { at: 17.2, name: 'Wolkenwald', biome: 'wolken', say: 'Wir fahren jetzt durch die Wolken.' },
+      { at: 20.6, name: 'Regenbogenberge', biome: 'regenbogen', say: 'Die Farben kommen von Mineralien im Gestein.' },
+      { at: 33.6, name: 'Kondorpass', biome: 'pass', say: 'Ein Kondor hat über drei Meter Spannweite. Da oben!' },
+      { at: 40, name: 'Ruinenstadt', biome: 'ruinen', say: 'Siehst du die Mauern im Nebel? Angekommen.' },
+    ],
+    says: [[10.2, 'Rampe! Eine Minute, dann wird es wieder flacher.'], [16.1, 'Letzte Rampe in diesem Block.'], [23.1, 'Kurz beissen. Die Lamas schauen zu.'], [38.1, 'Das ist die letzte. Hol alles raus!']],
+    photo: 27, alt: 2900, tour: [2, 11, 17.6, 27, 36.6, 43],
+  },
+  // ======================= 60 Minuten =======================
+  {
+    id: 'welt-kanada', country: 'Kanada', code: 'CA', name: 'Indian Summer', region: 'Rocky Mountains', minutes: 60, level: 1,
+    focus: 'Lange Grundlage mit Kadenzspielen',
+    text: 'Eine Stunde durch rotes und goldenes Laub, vorbei an türkisen Seen, Elchen und einem Güterzug, der nicht enden will.',
+    companion: { name: 'Claire', jersey: '#d8472b', trim: '#fff4e0' },
+    item: { kind: 'maple', one: 'Ahornblatt', many: 'Ahornblätter' },
+    scale: [0, 2, 4, 7, 9], root: 349,
+    segments: [
+      wSeg(8, [0.45, 0.62], 0.2, 'Einrollen im Ahornwald', 85),
+      wSeg(10, 0.66, 0.1, 'Am Türkissee', 88),
+      wSeg(2, 0.72, 0, 'Flinke Beine', 100),
+      wSeg(8, 0.66, 0.3, 'Goldener Wald', 88),
+      wSeg(3, 0.78, 3.0, 'Hügel zum Aussichtspunkt', 82),
+      wSeg(9, 0.64, -0.7, 'Neben dem Güterzug', 88),
+      wSeg(2, 0.72, 0, 'Flinke Beine', 100),
+      wSeg(8, 0.68, 0.1, 'Seenplatte', 88),
+      wSeg(3, 0.78, 2.6, 'Letzter Hügel', 82),
+      wSeg(7, [0.62, 0.42], -0.6, 'Ausrollen zu den Blockhütten', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Ahornwald', biome: 'ahorn', say: 'Salut! Ich bin Claire. Eine Stunde Herbst, ganz ohne Stress.' },
+      { at: 8.4, name: 'Türkissee', biome: 'tuerkis', say: 'Feiner Gesteinsstaub vom Gletscher macht das Wasser so türkis.' },
+      { at: 20.4, name: 'Goldener Wald', biome: 'gold', say: 'Pst, da vorne steht ein Elch.' },
+      { at: 31, name: 'Am Bahngleis', biome: 'bahn', say: 'Zähl mal die Wagen. Ich komme immer durcheinander.' },
+      { at: 42, name: 'Seenplatte', biome: 'seen', say: 'Morgens sitzen hier die Biber am Ufer.' },
+      { at: 53, name: 'Blockhüttendorf', biome: 'huetten', say: 'Riechst du den Kamin? Es gibt Pancakes mit Ahornsirup.' },
+    ],
+    says: [[18.2, 'Jetzt schnelle Beine, der Widerstand bleibt klein.'], [28.2, 'Hügel. Setz dich hin und kurble ruhig.'], [40.2, 'Nochmals schnelle Beine, zwei Minuten.'], [50.2, 'Letzter Hügel für heute.']],
+    photo: 13, alt: 1500, tour: [2, 13, 22.6, 32.6, 41.3, 46, 57],
+  },
+  {
+    id: 'welt-tansania', country: 'Tansania', code: 'TZ', name: 'Safari am Kilimandscharo', region: 'Serengeti', minutes: 60, level: 2,
+    focus: 'Tempo mit Antritten: 3 × 12 Minuten',
+    text: 'Vom Sonnenaufgang bis ins Abendrot durch die Savanne. In den Antritten rennst du mit Zebras, Giraffen und Gnus um die Wette.',
+    companion: { name: 'Juma', jersey: '#1a8f8a', trim: '#f2c200' }, left: true,
+    item: { kind: 'elephant', one: 'Holzelefant', many: 'Holzelefanten' },
+    scale: [0, 2, 4, 7, 9], root: 294,
+    segments: [
+      wSeg(8, [0.45, 0.74], 0.2, 'Einrollen bei Sonnenaufgang', 86),
+      wSeg(4, 0.80, 0.6, 'Durch die Savanne', 88), wSeg(1, 1.02, 0, 'Mit den Zebras!', 98), wSeg(4, 0.82, 0.6, 'Weites Land', 88), wSeg(1, 1.05, 0, 'Mit den Gnus!', 98), wSeg(2, 0.84, 1.2, 'Tempo halten', 88),
+      wSeg(4, 0.55, -0.6, 'Durchatmen am Flamingosee', 90),
+      wSeg(4, 0.80, 0.6, 'Akazienwald', 88), wSeg(1, 1.02, 0, 'Mit den Giraffen!', 98), wSeg(4, 0.82, 0.8, 'Unter den Akazien', 88), wSeg(1, 1.05, 0, 'Mit den Straussen!', 98), wSeg(2, 0.84, 1.2, 'Tempo halten', 88),
+      wSeg(4, 0.55, -0.6, 'Durchatmen am Wasserloch', 90),
+      wSeg(4, 0.82, 0.6, 'Im Land der Affenbrotbäume', 88), wSeg(1, 1.04, 0, 'Mit den Zebras!', 98), wSeg(4, 0.84, 0.8, 'Abendlicht', 88), wSeg(1, 1.08, 0, 'Letzter Antritt!', 100), wSeg(2, 0.84, 1.0, 'Tempo halten', 88),
+      wSeg(8, [0.6, 0.4], -0.2, 'Ausrollen ins Abendrot', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Sonnenaufgang', biome: 'morgen', say: 'Jambo! Ich bin Juma. Dort steht der Kilimandscharo, 5895 Meter.' },
+      { at: 8.4, name: 'Grosse Ebene', biome: 'ebene', say: 'Über eine Million Gnus ziehen jedes Jahr durch dieses Land.' },
+      { at: 19.8, name: 'Flamingosee', biome: 'flamingo', say: 'Pole pole. Langsam, langsam. Schau, wie rosa der See ist.' },
+      { at: 24.4, name: 'Akazienwald', biome: 'akazien', say: 'Giraffen laufen schneller, als man denkt.' },
+      { at: 35.8, name: 'Wasserloch', biome: 'wasserloch', say: 'Die Elefanten haben Vortritt. Immer.' },
+      { at: 40.4, name: 'Affenbrotbäume', biome: 'baobab', say: 'Manche dieser Bäume sind über tausend Jahre alt.' },
+      { at: 52, name: 'Abendrot', biome: 'abend', say: 'Asante, das war gross. Jetzt lassen wir es ausrollen.' },
+    ],
+    says: [[11.8, 'Hörst du die Hufe? Gleich geht es los!'], [16.8, 'Die Gnus kommen von links. Antritt!'], [27.8, 'Bereit? Mit den Giraffen!'], [32.8, 'Strausse! Die schaffen 70 km/h.'], [43.8, 'Nochmals Zebras. Du kennst das Spiel.'], [48.8, 'Letzter Antritt, alles geben!']],
+    photo: 45.4, alt: 1300, tour: [1, 12.1, 21, 28.1, 37, 45.4, 57],
+  },
+  {
+    id: 'welt-nepal', country: 'Nepal', code: 'NP', name: 'Dach der Welt', region: 'Himalaya', minutes: 60, level: 3,
+    focus: 'Schwelle: 3 × 8 Minuten und ein Finale zum Pass',
+    text: 'Die Königsetappe. Von den Reisterrassen über die Hängebrücke in den Schneesturm und hinauf zum Pass, wo der Himmel aufreisst.',
+    companion: { name: 'Pemba', jersey: '#2456a6', trim: '#ffcf3a' }, left: true,
+    item: { kind: 'bell', one: 'Glocke', many: 'Glocken' },
+    scale: [0, 2, 5, 7, 9], root: 262,
+    segments: [
+      wSeg(10, [0.45, 0.82], 1.4, 'Einrollen durch die Reisterrassen', 86),
+      wSeg(8, 0.96, 4.6, 'Rhododendronwald', 82),
+      wSeg(4, 0.5, -1.6, 'Durchatmen beim Stupa', 90),
+      wSeg(8, 0.97, 5.0, 'Über die Schlucht', 82),
+      wSeg(4, 0.5, -1.2, 'Durchatmen bei den Yaks', 90),
+      wSeg(8, 0.98, 5.4, 'In den Schneesturm', 80),
+      wSeg(4, 0.5, -0.8, 'Windschatten suchen', 90),
+      wSeg(3, 0.95, 4.8, 'Gipfelgrat', 82), wSeg(2, 1.02, 6.0, 'Der Pass ist in Sicht', 80), wSeg(1, 1.12, 7.4, 'Zu den Gebetsfahnen!', 78),
+      wSeg(8, [0.58, 0.4], -0.6, 'Ausrollen auf dem Dach der Welt', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Reisterrassen', biome: 'reis', say: 'Namaste! Ich bin Pemba. Bistari, bistari. Schön langsam starten.' },
+      { at: 9.6, name: 'Rhododendronwald', biome: 'rhodo', say: 'Der Rhododendron ist die Blume von Nepal. Im Frühling brennt der Wald.' },
+      { at: 17.8, name: 'Weisser Stupa', biome: 'stupa', say: 'Wir fahren links am Stupa vorbei. Das bringt Glück.' },
+      { at: 22.4, name: 'Schlucht', biome: 'schlucht', say: 'Hängebrücke voraus. Schau nach vorne, nicht nach unten.' },
+      { at: 30, name: 'Yakweiden', biome: 'yak', say: 'Blau, Weiss, Rot, Grün, Gelb: Himmel, Luft, Feuer, Wasser, Erde.' },
+      { at: 34.6, name: 'Schneesturm', biome: 'sturm', say: 'Jetzt kommt das Wetter. Bleib an meinem Hinterrad.' },
+      { at: 45.6, name: 'Gipfelgrat', biome: 'grat', say: 'Der Himmel reisst auf! Nur noch sechs Minuten.' },
+      { at: 52, name: 'Dach der Welt', biome: 'gipfel', say: 'Der Everest, 8849 Meter. Du hast es geschafft.' },
+    ],
+    says: [[14, 'Halbzeit im ersten Block. Du atmest gut.'], [26, 'Gleichmässig. Der Berg hat Zeit, wir auch.'], [38.2, 'Vier Minuten noch. Ein Tritt nach dem anderen.'], [51.1, 'Eine Minute. Für die Fahnen da oben!']],
+    photo: 54, alt: 3400, tour: [3, 13, 18.8, 25.6, 32, 38, 49, 51.7, 54],
+  },
+];
+
+// Workout-Objekt für den Workout-Player (gleiches Format wie LIBRARY)
+function worldWorkout(ride) {
+  return {
+    id: ride.id, name: `${ride.country}: ${ride.name}`, description: ride.text, builtIn: true, world: true, segments: ride.segments,
+  };
+}
+
+function worldRideById(id) { return WORLD_RIDES.find((r) => r.id === id) || null; }
+
+// --- Strecke aus dem Training rechnen ----------------------------------------
+// Die Strecke ist an die Trainingszeit gebunden: Bei Minute t bist du immer am
+// gleichen Ort. So stehen Hügel, Tore und Wahrzeichen genau am richtigen Intervall.
+// speedFn(watt, steigung%) → m/s (Physik aus ftms.js)
+function buildWorldRoute(ride, ftp, speedFn) {
+  const T = ride.segments.reduce((s, x) => s + x.duration, 0);
+  const rawP = new Float32Array(T + 1);
+  const rawG = new Float32Array(T + 1);
+  const seg = new Uint8Array(T + 1);
+  let t = 0;
+  ride.segments.forEach((s, k) => {
+    for (let i = 0; i < s.duration; i++, t++) {
+      rawP[t] = (s.from + (s.to - s.from) * (i / s.duration)) * ftp;
+      rawG[t] = s.grade || 0;
+      seg[t] = k;
+    }
+  });
+  rawP[T] = rawP[T - 1]; rawG[T] = rawG[T - 1]; seg[T] = seg[T - 1];
+  // Steigung über 24 s glätten, damit Hügel rund werden
+  const g = smoothSeries(rawG, 12);
+  const v = new Float32Array(T + 1);
+  const d = new Float64Array(T + 1);
+  const h = new Float64Array(T + 1);
+  let cur = 3;
+  for (let i = 0; i <= T; i++) {
+    const want = Math.min(12.5, speedFn(rawP[i], g[i]));   // bergab höchstens 45 km/h
+    cur += (want - cur) * 0.2;
+    v[i] = cur;
+    if (i > 0) {
+      d[i] = d[i - 1] + v[i - 1];
+      h[i] = h[i - 1] + (v[i - 1] * g[i - 1]) / 100;
+    }
+  }
+  let ascent = 0;
+  for (let i = 1; i <= T; i++) ascent += Math.max(0, h[i] - h[i - 1]);
+  return { T, power: rawP, grade: g, v, d, h, seg, length: d[T], ascent };
+}
+
+function smoothSeries(a, r) {
+  const n = a.length;
+  const out = new Float32Array(n);
+  const sum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) sum[i + 1] = sum[i] + a[i];
+  for (let i = 0; i < n; i++) {
+    const lo = Math.max(0, i - r); const hi = Math.min(n - 1, i + r);
+    out[i] = (sum[hi + 1] - sum[lo]) / (hi - lo + 1);
+  }
+  return out;
+}
+
+function seriesAt(arr, x) {
+  if (x <= 0) return arr[0];
+  const n = arr.length - 1;
+  if (x >= n) return arr[n];
+  const i = Math.floor(x);
+  return arr[i] + (arr[i + 1] - arr[i]) * (x - i);
+}
+
+// Zeit, zu der die Strecke d erreicht wird (Umkehrung von route.d)
+function worldTimeAt(route, dist) {
+  if (dist <= 0) return 0;
+  if (dist >= route.length) return route.T;
+  let lo = 0; let hi = route.T;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (route.d[m] <= dist) lo = m; else hi = m; }
+  return lo + (dist - route.d[lo]) / Math.max(1e-6, route.d[hi] - route.d[lo]);
+}
+
+function worldChapterIndex(ride, t) {
+  let k = 0;
+  for (let i = 0; i < ride.chapters.length; i++) if (t >= ride.chapters[i].at * 60) k = i;
+  return k;
+}
+
+// --- Sammelstücke --------------------------------------------------------------
+// Etwa alle 36 s eines, nie in den ersten 40 s, nie direkt nach einem Zielwechsel
+// (der Trainer braucht ein paar Sekunden, bis er das neue Ziel hält).
+const ITEM_GAP_S = 36;
+function worldItems(ride) {
+  const starts = [];
+  let s = 0;
+  for (const seg of ride.segments) { starts.push(s); s += seg.duration; }
+  const total = s;
+  const out = [];
+  for (let t = 40; t < total - 20; t += ITEM_GAP_S) {
+    let x = t;
+    for (const st of starts) if (x >= st - 1 && x < st + 12) x = st + 12;
+    if (!out.length || x - out[out.length - 1].t >= 12) out.push({ i: out.length, t: x });
+  }
+  return out;
+}
+
+// Trifft die Leistung das Ziel? (gleiche Toleranz wie bei den Sternen, etwas grosszügiger)
+function worldHit(power, target) {
+  if (target === null || target === undefined) return true;
+  return Math.abs(power - target) <= Math.max(12, target * 0.12);
+}
+function worldCadenceHit(cadence, wanted) { return !wanted || Math.abs(cadence - wanted) <= 6; }
+
+// Vorschlag: kürzeste und leichteste Fahrt, die im Pass noch fehlt
+function nextWorldRide(store) {
+  const open = WORLD_RIDES.filter((r) => !(store && store[r.id]));
+  return open.sort((a, b) => a.level - b.level || a.minutes - b.minutes)[0] || null;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    WORLD_RIDES, WORLD_LEVELS, worldWorkout, worldRideById, buildWorldRoute, smoothSeries, seriesAt, worldTimeAt,
+    worldChapterIndex, worldItems, worldHit, worldCadenceHit, nextWorldRide, ITEM_GAP_S,
+  };
+}

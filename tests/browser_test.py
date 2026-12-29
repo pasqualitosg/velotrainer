@@ -1,6 +1,7 @@
-"""Browser-Test der Beta im Demo-Modus (Handy-Grösse, headless Chrome).
+"""Browser-Test im Demo-Modus (Handy-Grösse, headless Chrome).
 
-Start (im Repo-Ordner):  python3 tests/browser_test.py
+Start (im Repo-Ordner):  python3 tests/browser_test.py         → Beta
+                         python3 tests/browser_test.py haupt   → Hauptversion
 Startet selbst einen lokalen Webserver und legt Screenshots in tests/screens/ ab.
 """
 import http.server
@@ -13,6 +14,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MAIN = 'haupt' in sys.argv[1:]
 SHOTS = ROOT / 'tests' / 'screens'
 SHOTS.mkdir(exist_ok=True)
 # Die 3D-Welten brauchen WebGL; ohne Grafikkarte rechnet Chrome sie in Software (langsam, aber richtig)
@@ -48,7 +50,7 @@ def serve():
 
 def main():
     httpd = serve()
-    url = f'http://127.0.0.1:{httpd.server_address[1]}/beta/'
+    url = f'http://127.0.0.1:{httpd.server_address[1]}/{"" if MAIN else "beta/"}'
     errors = []
     checks = []
 
@@ -65,7 +67,7 @@ def main():
         page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text} {m.location.get("url", "")}') if m.type == 'error' and 'fonts.g' not in m.text + str(m.location) else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 13 angezeigt', page.inner_text('#appVersion') == '13')
+        check('Version 14 angezeigt', page.inner_text('#appVersion') == '14')
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         check('Fahrzeit und Kilometer schon vor der Fahrt sichtbar', page.is_visible('#rideTime') and page.is_visible('#rideKm') and page.inner_text('#rideTime') == '0:00' and page.is_hidden('#rideEndBtn'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
@@ -398,7 +400,9 @@ def main():
         check('Weltreise: Ziel und Restzeit angezeigt', 'Ziel' in page.inner_text('#wvTarget') and ':' in page.inner_text('#wvRemain'))
         page.evaluate('window.__vt.fastForward(395)')
         page.wait_for_function('window.__vt.world.items >= 1', timeout=90000)
-        check('Weltreise: Sammelstück bei getroffener Leistung', page.inner_text('#wvItems') == '1')
+        page.wait_for_timeout(1500)  # die Anzeige wird nur alle paar Bilder nachgeführt
+        shown = page.evaluate("[window.__vt.world.items, Number(document.getElementById('wvItems').textContent)]")
+        check(f'Weltreise: Sammelstück bei getroffener Leistung ({shown[1]} angezeigt)', shown[1] >= 1 and shown[0] - shown[1] in (0, 1))
         page.screenshot(path=str(SHOTS / '33_welt_fahrt.png'))
         page.evaluate('window.__vt.setRest(true)')
         page.wait_for_timeout(8000)
@@ -480,7 +484,7 @@ def main():
         lap.wait_for_timeout(300)
         check('Offline-Modus (Service Worker) registriert', 'Offline-Modus bereit' in lap.inner_text('#log'))
         mf = lap.evaluate("fetch('manifest.webmanifest').then(r => r.json()).then(j => j.name)")
-        check('App-Manifest vorhanden', mf == 'Velotrainer Beta')
+        check('App-Manifest vorhanden', mf == ('Velotrainer' if MAIN else 'Velotrainer Beta'))
         # Abgebrochene Fahrt (Seite geschlossen) wird beim nächsten Start gerettet
         lap.click('#demoBtn')
         lap.wait_for_timeout(500)
