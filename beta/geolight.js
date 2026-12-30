@@ -58,8 +58,8 @@ const GEO_LIGHTS = `
 
 async function loadGeoNature(quality) { // Fotostoffe, Himmel, Pflanzen und Fahrer (für alle vermessenen Strecken gleich)
   const dir = './geo/natur/'; const v = `?v=${GEO_DATA_VERSION}`; const bin = (n) => fetch(`${dir}${n}${v}`).then((r) => { if (!r.ok) throw new Error(`${n} fehlt`); return r.arrayBuffer(); }); const img = (n) => geoImage(`${dir}${n}${v}`); const low = quality === 'sparsam'; const fine = quality === 'hoch' || quality === 'maximal';
-  const [sky, stoff, stoffN, leaf, far, farN, tree, rider] = await Promise.all([img('himmel.webp'), img('stoff.webp'), low ? null : img('stoff_n.webp'), img('laub.webp'), img('baum_fern.webp'), img('baum_fern_n.webp'), bin('baum.bin'), bin('fahrer.bin')]);
-  return { sky, stoff, stoffN, leaf, far, farN, tree, rider };
+  const [sky, stoff, stoffN, leaf, far, farN, tree, rider, people] = await Promise.all([img('himmel.webp'), img('stoff.webp'), low ? null : img('stoff_n.webp'), img('laub.webp'), img('baum_fern.webp'), img('baum_fern_n.webp'), bin('baum.bin'), bin('fahrer.bin'), low ? null : bin('leute.bin').catch(() => null)]);
+  return { sky, stoff, stoffN, leaf, far, farN, tree, rider, people };
 }
 function geoPack(buf) { const n = new DataView(buf).getUint32(0, true); return { H: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o: 4 + n, buf }; }
 
@@ -146,8 +146,8 @@ function createGeoStage(o) {
       s/=w; vec2 bu=(vec2(bi)+0.5-uJ)/uIn; vec4 cl=vec4(bu*2.0-1.0,best*2.0-1.0,1.0); int id=int(floor(texelFetch(tC,bi,0).a+0.5)); if((id<2||id>99)&&sf>0.5) id=int(uMvId+0.5); vec4 p=id>1&&id<MV+2?uMv[id-2]*cl:uR*cl; vec2 vel=(p.xy/p.w)*0.5+0.5-bu; vec2 hu=vUv+vel;
       float cut=max(uCut,step(min(min(hu.x,hu.y),min(1.0-hu.x,1.0-hu.y)),0.0)); if(cut>0.5){ gl_FragColor=vec4(s,1.0); return; }
       vec4 h=hist(hu); vec3 mu=m1/9.0; vec3 sd=sqrt(max(m2/9.0-mu*mu,vec3(0.0))); float px=length(vel*uOut); float gm=mix(1.35,0.95,smoothstep(2.0,30.0,px)); vec3 lo=max(mn,mu-gm*sd); vec3 hi=min(mxc,mu+gm*sd); vec3 hy=yc(h.rgb); vec3 c0=0.5*(lo+hi); vec3 ex=0.5*(hi-lo)+vec3(0.0008); vec3 dv=hy-c0; vec3 un=abs(dv/ex); float mu2=max(un.x,max(un.y,un.z)); if(mu2>1.0) hy=c0+dv/mu2;
-      float n=min(h.a,mix(24.0,1.2,smoothstep(1.15,3.0,mu2))); float al=max(1.0/(n+1.0),mix(0.030,0.085,conf)); al=mix(al,max(al,0.14),smoothstep(12.0,60.0,px)); vec3 o=mix(cy(hy),s,al); gl_FragColor=vec4(max(o,vec3(0.0)),n+1.0); }`.replace(/MV/g, '28'),
-  { tC: T0(), tH: T0(), tA: T0(), tD: T0(), uR: M4(), uIn: V2(), uOut: V2(), uJ: V2(), uMv: { value: Array.from({ length: 28 }, () => new THREE.Matrix4()) }, uCut: { value: 1 }, uMvId });
+      float n=min(h.a,mix(24.0,1.2,smoothstep(1.15,3.0,mu2))); float al=max(1.0/(n+1.0),mix(0.030,0.085,conf)); al=mix(al,max(al,0.14),smoothstep(12.0,60.0,px)); vec3 o=mix(cy(hy),s,al); gl_FragColor=vec4(max(o,vec3(0.0)),n+1.0); }`.replace(/MV/g, '40'),
+  { tC: T0(), tH: T0(), tA: T0(), tD: T0(), uR: M4(), uIn: V2(), uOut: V2(), uJ: V2(), uMv: { value: Array.from({ length: 40 }, () => new THREE.Matrix4()) }, uCut: { value: 1 }, uMvId });
   const pDn = pass(`uniform sampler2D tA; uniform vec2 uPx; uniform float uT; ${SQ} void main(){ vec3 s=vec3(0.0); float w=0.0; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec3 c=texture2D(tA,vUv+(vec2(float(x),float(y))-0.5)*uPx*2.0).rgb; if(uT>0.5) c=tOut(c); c=min(c,vec3(20.0)); float k=1.0/(1.0+max(c.r,max(c.g,c.b))*0.25); s+=c*k; w+=k; } gl_FragColor=vec4(s/w,1.0); }`, { tA: T0(), uPx: V2(), uT: { value: 0 } });
   const pGa = pass('uniform sampler2D tA; uniform vec2 uDir; void main(){ vec3 s=texture2D(tA,vUv).rgb*0.2270; s+=(texture2D(tA,vUv+uDir*1.3846).rgb+texture2D(tA,vUv-uDir*1.3846).rgb)*0.3162; s+=(texture2D(tA,vUv+uDir*3.2308).rgb+texture2D(tA,vUv-uDir*3.2308).rgb)*0.0703; gl_FragColor=vec4(s,1.0); }', { tA: T0(), uDir: V2() });
   const pEnd = pass(`uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tB2; uniform float uExpo; uniform float uTime; uniform vec2 uPx; uniform float uSharp; ${GEO_TONE} ${SQ}

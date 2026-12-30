@@ -5,6 +5,7 @@
    Abschnitt: [von, bis, Beschreibung] in Metern der Strecke, L = links, R = rechts beim Hinauffahren.
    m Stoff, c Farbe (sRGB), fl Stockwerke, gh Höhe Erdgeschoss, bw Achsabstand, win/top [halbe Breite, Höhe] der Fenster, fr/tf Rahmen
    (0 nur Sims, 1 Stein, 2 mit Gebälk, 3 Dreieck-, 4 Segmentgiebel, 5 abwechselnd), sh Läden, g Erdgeschoss (fuge, bossen, urnen, quader),
+   co Gesims auf Geschoss (cc Farbe), pl grauer Sockel, iv Efeu, wood Ladenfronten aus dunklem Holz, bal Balkon an Achse, q Eckquader (1 unten, 2 oben, 3 beide)
    gr Erdgeschoss Achse für Achse von unten nach oben: S Laden, A Laden mit Bogen, D Portal, P Bossenportal, d Tür, G Tor, L Loggia,
    g h c x Gitterfenster (klein, mit Gebälk, vorstehend, Rauten), k Kellerfenster, W Fenster, B vermauerter Bogen, . nichts */
 'use strict';
@@ -29,23 +30,27 @@ const GEO_TOWN = (() => {
     [6613, 6627, { m: 'backstein', c: [176, 118, 80], fl: 4, sh: 'gruen', g: { m: 'putz', c: [148, 84, 58], h: 2.9 }, gr: 'gSS.', aw: BORD, awp: 1, sn: ['SOUVENIR', 'PELLETTERIA'], win: [0.44, 1.25], top: [0.42, 1.0], bw: 3.0, gh: 3.2, fb: 0.3, lamp: 1 }],   // schmales Eckhaus
     [6627, 6637.5, { c: [232, 226, 208], fl: 3, sh: 'grau', fr: 0, gr: 'SgS', sn: ['ARTIGIANATO'], bw: 3.0 }],
     [6637.5, 6674, { c: [230, 212, 172], fl: 3, gh: 4.5, fr: 5, tf: 4, sh: null, win: [0.60, 2.1], top: [0.54, 1.55], tr: 0.95, gr: 'xhhhPhhhh', gf: 2, bw: 4.05, co: [1, 2], lamp: 1, nopipe: 1, tc: [168, 146, 108] }],   // Palazzo Venturi
-    [6674, 6700, { c: [222, 184, 142], fl: 3, sh: 'petrol', fr: 0, gr: 'SSgdSgDS', sn: ['CERAMICHE', 'OLIO E VINO', 'RICORDI', 'ERBORISTERIA'], bw: 3.2, win: [0.5, 1.5], lamp: 1 }],
-    [6700, 6719, { c: [228, 180, 104], fl: 3, sh: null, fr: 1, gr: 'BgBxkB', bw: 3.2, sk: 0.15, win: [0.44, 1.35], gh: 4.2 }],
-    [6719, 6736, { m: 'backstein', c: ZIEGEL, fl: 3, sh: 'braun', fr: 1, gr: 'AgDS', sn: ['CANTINA', 'SALUMI'], bw: 3.3, lamp: 1 }],              // frei
-    [6736, 6765, { m: 'quader', c: TRG, fl: 3, gh: 5.2, fr: 5, tf: 1, sh: null, win: [0.60, 2.0], top: [0.46, 1.0], tr: 0.72, g: { m: 'bossen', c: [188, 166, 124] }, gr: 'hhPhh', gf: 5, bw: 3.7, co: [1, 2], nopipe: 1 }],   // Palazzo Cervini
-    [6765, 6777, { c: CREME, fl: 4, sh: 'bordeaux', gr: 'SgDS', sn: ['GIOIELLI', 'PIZZERIA'], bw: 3.0, lamp: 1 }],                                 // frei
-    [6777, 6791, { c: [236, 218, 178], fl: 3, sh: 'dunkelgruen', fr: 1, gr: 'SPSS', sn: ['CAFFÈ POLIZIANO'], bw: 3.4, co: [1], gh: 4 }],           // Caffè
-    [6791, 6806, { c: PFIRSICH, fl: 4, sh: 'gruen', gr: 'gSdA', sn: ['LIBRERIA', 'FIORI'], bw: 3.1, lamp: 1 }],                                    // frei
-    [6806, 6817, { m: 'backstein', c: ZIEGEL, fl: 4, sh: 'braun', fr: 1, gr: 'AgD', sn: ['RAME'], bw: 3.3 }],                                      // frei
-    [6817, 6830, { c: OCKER, fl: 3, sh: 'dunkelbraun', gr: 'SdSg', sn: ['VINO NOBILE', 'PASTA FRESCA'], bw: 3.0, lamp: 1 }],                       // frei
+    [6674, 6684.5, { c: [222, 184, 142], fl: 3, sh: 'petrol', fr: 0, gr: 'SSg', sn: ['RICORDI', 'CERAMICHE'], bw: 3.3, win: [0.5, 1.5], lamp: 1 }],
+    [6684.5, 6698, { c: [228, 190, 128], fl: 2, gh: 6.0, sh: null, fr: 2, win: [0.56, 1.7], gr: 'BgBg', bw: 3.3, co: [1, 2], lamp: 1, tc: [176, 156, 122] }],   // Eckhaus an der Piazza delle Erbe: vermauerte Bögen
+    [6698, 6706.5, { c: [228, 190, 128], fl: 2, gh: 6.0, sh: null, fr: 2, win: [0.56, 1.7], gr: 'hD', bw: 4.0, co: [1, 2], tc: [176, 156, 122], big: 1 }],   // Portal mit Treppe
+    [6706.5, 6712, { c: [212, 192, 172], fl: 4, gh: 3.9, sh: 'gruen', cl: 0.5, fr: 2, tf: 2, g: { m: 'quader', c: [172, 164, 150] }, gr: 'SA', sn: ['PELLETTERIA'], bw: 2.9, win: [0.48, 1.6], nopipe: 1 }],
+    [6712, 6722, { c: [226, 196, 122], fl: 3, gh: 4.0, sh: 'dunkelgruen', cl: 0.5, gr: 'SDS', sn: ['ERBE E VINO', 'OLIO'], bw: 3.2, iv: 1, win: [0.5, 1.6] }],
+    [6722, 6729, { c: [226, 188, 122], fl: 3, sh: 'grau', gr: 'dk', bw: 3.2, pl: 1, nopipe: 1 }],
+    [6729, 6736, { c: [228, 184, 126], fl: 3, sh: 'schilf', fr: 0, gr: 'Sg', sn: ['ERBORISTERIA'], bw: 3.2, pl: 1, lamp: 1 }],
+    [6736, 6765, { m: 'quader', c: TRG, fl: 3, gh: 5.2, fr: 5, tf: 1, sh: null, win: [0.60, 2.0], top: [0.46, 1.0], tr: 0.72, g: { m: 'bossen', c: [186, 168, 132] }, gr: 'hhPhh', gf: 5, bw: 3.7, co: [1, 2], nopipe: 1 }],   // Palazzo Cervini
+    [6765, 6777, { c: CREME, fl: 4, sh: 'dunkelgruen', gr: 'SgDS', sn: ['GIOIELLI', 'PIZZERIA'], bw: 3.0, lamp: 1, pl: 1 }],                                 // frei
+    [6777, 6797, { c: [234, 206, 160], fl: 3, sh: 'dunkelgruen', fr: 2, tf: 1, g: { m: 'putz', c: [228, 186, 130] }, gr: 'SSSDSS', wood: 1, sn: ['ANTICO CAFFÈ', 'RISTORANTE', 'PASTICCERIA'], bw: 3.3, co: [1], gh: 4.4, pl: 1, lamp: 1, win: [0.52, 1.7], fb: 0.15 }],   // historisches Caffè
+    [6797, 6808, { c: [228, 188, 110], fl: 4, sh: 'braun', gr: 'gSdA', sn: ['LIBRERIA', 'FIORI'], bw: 3.1, lamp: 1 }],
+    [6808, 6818, { c: [214, 148, 104], fl: 3, sh: 'dunkelbraun', cl: 0.1, g: { m: 'fuge', c: [176, 160, 142] }, gr: 'SSDS', sn: ['ORO', 'SETA'], bw: 3.0, fb: 0.8, lamp: 1 }],
+    [6818, 6830, { c: [232, 224, 202], fl: 4, sh: null, fr: 1, tc: [176, 160, 130], gr: 'AgDg', sn: ['VINO NOBILE'], bw: 3.1 }],
     [6830, 6863, { c: [235, 210, 148], fl: 3, gh: 4.6, fr: 5, tf: 2, sh: null, win: [0.56, 1.9], top: [0.48, 1.2], gr: 'ccPccgS', bw: 3.9, bal: [2], q: 3, co: [1, 2], sn: ['ANTIQUARIATO'], lamp: 1, nopipe: 1 }],   // Palazzo Gagnoni-Grugni
     [6863, 6878, { m: 'backstein', c: [184, 130, 92], fl: 3, fr: 2, tf: 1, sh: 'braun', gr: 'gDgA', sn: ['LEGATORIA'], bw: 3.6, co: [1], lamp: 1 }],  // frei
     [6878, 6896, { c: PFIRSICH, fl: 3, sh: 'gruen', gr: 'SgdA', sn: ['TESSUTI', 'MIELE'], bw: 3.1 }],                                              // frei
     [6896, 6934, { c: [226, 208, 172], fl: 3, gh: 4.2, fr: 2, tf: 1, sh: null, win: [0.55, 1.8], gr: 'hhhPhhhh', bw: 3.9, co: [1, 2], q: 3, lamp: 1 }],   // ehemaliges Jesuitenkolleg, frei
     [6934, 6956.5, { m: 'backstein', c: [168, 126, 94], fl: 2, gh: 8.6, fr: 1, tf: 1, sh: null, win: [0.75, 2.8], gr: '.xPx.', bw: 4.5, sk: 0.4, nopipe: 1 }],   // Chiesa del Gesù: rohe Backsteinfront
     [6956.5, 6971, { c: [236, 220, 176], fl: 3, gh: 5, fr: 5, tf: 2, sh: null, win: [0.62, 2.1], top: [0.5, 1.3], gr: 'cPSg', bal: [1], bw: 3.6, sn: ['PANE E OLIO'], co: [1], lamp: 1 }],   // Palazzo Carletti
-    [6971, 6980, { c: OCKER, fl: 3, sh: 'gruen', gr: 'SgD', sn: ['FRUTTA'], bw: 3.0 }],                                                            // frei
-    [6980, 6990, { c: [228, 214, 188], fl: 4, sh: 'dunkelbraun', gr: 'gDg', bw: 3.1, lamp: 1 }],                                                   // frei
+    [6971, 6980, { c: OCKER, fl: 3, sh: 'braun', cl: 0.5, gr: 'SgD', g: { m: 'fuge', c: [214, 178, 128] }, sn: ['FRUTTA'], bw: 3.0, lamp: 1 }],
+    [6980, 6990, { c: [236, 230, 214], fl: 4, sh: 'dunkelbraun', cl: 0.5, gr: 'gDg', bw: 3.1 }],
     [6990, 7019, { m: 'backstein', c: ZIEGEL, fl: 3, sh: 'braun', fr: 1, gr: 'gDgA.g', sn: ['CANTINA'], bw: 3.3, lamp: 1 }],                      // frei
     [7019, 7041, { c: PFIRSICH, fl: 3, sh: 'gruen', gr: 'gdgGgd', bw: 3.2, lamp: 1, fb: 0.3 }],                                                    // frei
     [7041, 7055, { c: CREME, fl: 3, fr: 2, tf: 1, sh: null, gr: 'hPh', bw: 3.6, co: [1] }],                                                        // frei
@@ -76,22 +81,20 @@ const GEO_TOWN = (() => {
     [6606, 6626, { c: [232, 184, 140], fl: 3, sh: 'dunkelgruen', gr: 'gSDgSd', sn: ['MACELLERIA', 'ORO'], bw: 3.1, lamp: 1, win: [0.48, 1.5] }],
     [6626, 6645.5, { c: [226, 220, 206], fl: 3, sh: 'gruen', gr: 'SgSdDg', sn: ['ABBIGLIAMENTO', 'DOLCI'], bw: 3.1, lamp: 1 }],
     [6645.5, 6660, { c: [214, 200, 172], m: 'altputz', fl: 4, sh: 'braun', gr: 'gSgS', sn: ['CARTOLERIA', 'CASALINGHI'], bw: 3.2, lamp: 2 }],
-    [6660, 6676.5, { c: [226, 210, 178], m: 'altputz', fl: 4, sh: 'dunkelbraun', gr: 'SSdSS', aw: BORD, awp: 0.9, sn: ['OSTERIA DEL BORGO', 'VINI E OLIO'], bw: 3.1, fb: 0.4, lamp: 2 }],
-    [6676.5, 6697, { c: [230, 188, 140], fl: 3, sh: 'gruen', gr: 'AdSgSA', sn: ['EDICOLA', 'LANE'], bw: 3.0, win: [0.44, 1.3], lamp: 1 }],
+    [6660, 6684.5, { c: [216, 206, 184], m: 'altputz', fl: 4, sh: 'dunkelbraun', gr: 'SSdSSgS', aw: BORD, awp: 0.9, sn: ['OSTERIA DEL BORGO', 'VINI E OLIO', 'PIZZICHERIA'], bw: 3.1, fb: 0.5, lamp: 2 }],
+    [6684.5, 6697, { c: [230, 200, 156], fl: 4, sh: 'dunkelbraun', cl: 0.45, fr: 0, gr: 'SSgS', aw: [124, 40, 36], awp: 0.5, sn: ['PELLETTERIA', 'STAMPE'], bw: 3.0, tr: 0.7, lamp: 2, pl: 1 }],
     [6697, 6709.5, { c: [222, 184, 150], fl: 3, gh: 5.3, fr: 2, tf: 1, sh: 'bordeaux', cl: 0.7, win: [0.56, 1.85], top: [0.48, 1.1], gr: 'LLL', bw: 4.5, co: [1, 2], tc: TRAV, nopipe: 1 }],   // Logge del Grano
-    [6709.5, 6721.5, { c: [231, 198, 152], fl: 4, sh: 'dunkelbraun', fr: 0, gr: 'SSgS', sn: ['PELLETTERIA', 'STAMPE'], bw: 3.0, cl: 0.45, lamp: 2 }],
-    [6721.5, 6727, { c: OCKER, fl: 3, sh: 'gruen', gr: 'dg', bw: 2.8 }],                                                                            // frei
-    [6727, 6735.5, { m: 'backstein', c: ZIEGEL, fl: 3, sh: 'braun', fr: 1, gr: 'AgS', sn: ['COLTELLI'], bw: 2.9 }],                                 // frei
-    [6735.5, 6750, { c: CREME, fl: 3, fr: 2, tf: 1, sh: 'grau', gr: 'SDgS', sn: ['ENOTECA', 'CERAMICHE'], bw: 3.5, co: [1], lamp: 1 }],              // frei
-    [6750, 6760.5, { c: [230, 196, 134], fl: 3, sh: 'gruen', gr: 'SgS', sn: ['GASTRONOMIA'], bw: 3.2 }],                                             // frei
-    [6760.5, 6770, { m: 'backstein', c: [180, 124, 88], fl: 3, sh: 'braun', fr: 1, gr: 'gDA', sn: ['CANTINE'], bw: 3.0, lamp: 1 }],                  // frei
-    [6770, 6783, { c: WEISS, fl: 3, sh: 'gruen', gr: 'SgDS', sn: ['MODA', 'CAPPELLI'], bw: 3.1, lamp: 1 }],                                          // frei
-    [6783, 6796, { c: PFIRSICH, fl: 3, sh: 'dunkelbraun', gr: 'AdgS', sn: ['BOTTEGA', 'SPEZIE'], bw: 3.1 }],                                         // frei
-    [6796, 6804.5, { c: GELB, fl: 3, sh: 'gruen', gr: 'SgS', sn: ['LATTERIA'], bw: 2.8, lamp: 1 }],                                                  // frei
-    [6804.5, 6813, { c: [226, 214, 190], fl: 3, sh: 'braun', gr: 'dgS', sn: ['PARRUCCHIERE'], bw: 2.8 }],                                            // frei
-    [6813, 6820.5, { c: PFIRSICH, fl: 3, sh: 'gruen', gr: 'DS', sn: ['QUADRI'], bw: 3.0, lamp: 1 }],                                                 // frei
-    [6820.5, 6829, { m: 'backstein', c: ZIEGEL, fl: 3, sh: 'braun', gr: 'Ag', sn: ['FERRO'], bw: 3.1 }],                                             // frei
-    [6829, 6845.5, { c: CREME, fl: 3, gh: 4.3, fr: 2, tf: 1, sh: null, gr: 'hPhh', bw: 3.8, co: [1, 2], q: 3, lamp: 1 }],                            // frei
+    [6709.5, 6721.5, { c: [214, 198, 178], fl: 4, gh: 4.0, sh: 'bordeaux', cl: 0.55, fr: 0, gr: 'SSAg', aw: BORD, awp: 1, sn: ['OSTERIA', 'ENOTECA'], bw: 3.0, win: [0.48, 1.65], lamp: 1 }],
+    [6721.5, 6727, { c: [220, 210, 192], fl: 4, sh: 'dunkelgruen', cl: 0.3, gr: 'AD', sn: ['MOSAICI'], bw: 2.7 }],
+    [6727, 6735.5, { c: [238, 218, 170], fl: 4, gh: 4.0, sh: 'hell', cl: 0.5, g: { m: 'fuge', c: [176, 164, 146] }, gr: 'DSg', sn: ['COLTELLI'], bw: 2.9, co: [1, 2, 3], cc: [148, 96, 78], lamp: 1 }],
+    [6735.5, 6750, { c: [230, 200, 124], fl: 3, gh: 4.2, fr: 2, tf: 2, sh: 'blau', cl: 0.2, g: { m: 'fuge', c: [178, 172, 158] }, gr: 'SDgS', sn: ['ENOTECA', 'CERAMICHE'], bw: 3.5, co: [1, 2], bal: [1], tc: [176, 168, 150], lamp: 1 }],
+    [6750, 6760.5, { c: [234, 226, 206], fl: 3, sh: 'grau', gr: 'SgS', sn: ['GASTRONOMIA'], bw: 3.2 }],
+    [6760.5, 6770, { c: [230, 206, 158], fl: 3, sh: 'gruen', gr: 'gDA', sn: ['CANTINE'], bw: 3.0, lamp: 1 }],
+    [6770, 6796, { c: [236, 228, 208], fl: 3, sh: 'dunkelbraun', cl: 0.1, fr: 1, gr: 'SgDSgSAd', sn: ['MODA', 'CAPPELLI', 'SPEZIE'], bw: 3.1, lamp: 1, pl: 1 }],
+    [6796, 6804.5, { c: [224, 200, 160], fl: 3, sh: 'gruen', gr: 'SdS', wood: 1, sn: ['CERAMICHE'], bw: 2.9, lamp: 1 }],
+    [6804.5, 6813, { c: [214, 206, 192], fl: 3, sh: 'dunkelgruen', gr: 'SDg', wood: 1, sn: ['SOLE E LUNA'], bw: 2.8 }],
+    [6813, 6829, { m: 'misch', c: [178, 134, 96], fl: 3, sh: 'gruen', gr: 'ADgA', sn: ['QUADRI', 'FERRO'], bw: 3.3, lamp: 1 }],
+    [6829, 6845.5, { m: 'bruch', c: [182, 164, 136], fl: 3, gh: 4.4, fr: 0, sh: null, gr: 'SggS', sn: ['RISTORANTE', 'CANTINA'], bw: 3.9, co: [1, 2], bal: [0], lamp: 1, win: [0.5, 1.7] }],   // rohes Mauerwerk mit Putzresten
     [6845.5, 6858, { c: OCKER, fl: 3, sh: 'gruen', gr: 'SgdS', sn: ['PANE', 'VINO'], bw: 3.0, lamp: 1 }],                                            // frei
     [6858, 6874, { c: ROSA, fl: 3, sh: 'braun', gr: 'gDgA', sn: ['LEGNO'], bw: 3.2 }],                                                               // frei
     [6874, 6890, { m: 'misch', c: [176, 132, 96], fl: 3, sh: 'dunkelgruen', gr: 'gDgA', sn: ['CANTINA'], bw: 3.3, lamp: 1 }],                       // frei
@@ -100,8 +103,8 @@ const GEO_TOWN = (() => {
     [6921, 6932, { c: CREME, fl: 3, fr: 2, tf: 1, sh: 'grau', gr: 'gPg', bw: 3.5, co: [1] }],                                                         // frei
     [6932, 6944, { m: 'misch', c: [180, 134, 98], fl: 3, sh: 'braun', gr: 'gDA', sn: ['OLIO'], bw: 3.3, lamp: 1 }],                                  // frei
     [6944, 6953, { c: OCKER, fl: 3, sh: 'gruen', gr: 'dg', bw: 3.0 }],                                                                               // frei
-    [6953, 6970, { m: 'backstein', c: ZIEGEL, fl: 3, sh: 'braun', fr: 1, gr: 'gDgA', sn: ['TERRECOTTE'], bw: 3.3, lamp: 1 }],                       // frei
-    [6970, 6985, { c: [226, 212, 186], fl: 3, sh: 'dunkelgruen', gr: 'gdgS', sn: ['BOTTEGA'], bw: 3.1 }],                                            // frei
+    [6953, 6970, { c: [228, 186, 118], fl: 3, sh: 'braun', fr: 0, gr: 'gDAA', sn: ['ENOTECA', 'TERRECOTTE'], bw: 3.3, lamp: 1, co: [1] }],
+    [6970, 6985, { c: [216, 134, 88], fl: 3, sh: 'dunkelgruen', fr: 2, tf: 1, g: { m: 'quader', c: [196, 186, 166] }, gr: 'gdgS', sn: ['BOTTEGA'], bw: 3.3, bal: [1], lamp: 1 }],
     [6985, 7011, { c: PFIRSICH, fl: 3, sh: 'gruen', gr: 'gDg.AgdS', sn: ['TRATTORIA', 'VINO'], bw: 3.2, lamp: 1, fb: 0.3 }],                        // frei
     [7011, 7056, { m: 'misch', c: [178, 142, 106], fl: 4, sh: null, fr: 1, tf: 1, gr: 'k.GkDk', bw: 4.2, gh: 6.5, sk: 0.15, win: [0.46, 1.3], lamp: 1 }],   // Rückseite Palazzo Contucci: hohe Mauer
     [7056, 7094, { m: 'misch', c: [182, 138, 100], fl: 3, sh: 'braun', gr: 'gDgkG', bw: 3.4, lamp: 1 }],                                             // frei
@@ -122,8 +125,10 @@ const GEO_TOWN = (() => {
     414: { c: CREME, fl: 3, fr: 2, tf: 1, sh: null, gr: 'hPhh', bw: 3.7, co: [1, 2] },
     428: { c: [232, 208, 150], fl: 3, sh: 'braun', fr: 1, gr: 'gDg.gdgSg', bw: 3.5, co: [1], lamp: 1 },
   };
+  // Seitenwände, die anders aussehen als die Strassenfront
+  const side = { 148: { c: [228, 190, 142], fl: 4, sh: 'gruen', cl: 0.3, bw: 3.0, win: [0.42, 1.2] } };
   // Höhen bis zur Traufe (m), wo die Fotos etwas anderes zeigen als die Schätzung nach Haustyp
   const h = { 167: 13.0, 44: 9.8, 48: 15.0, 53: 15.0, 26: 10.6, 136: 13.2, 148: 14.6, 72: 13.6, 70: 13.6, 75: 13.2, 80: 12.4, 79: 12.4, 217: 14.8, 393: 15.2, 278: 14.2, 400: 16.5, 387: 15.6, 391: 15.6, 351: 13.4 };
-  return { from: 6300, L, R, b, h, skip: [97] };   // 97 = Treppe vor Sant'Agostino, auf der Karte wie ein Haus gezeichnet
+  return { from: 6300, L, R, b, side, h, skip: [97] };   // 97 = Treppe vor Sant'Agostino, auf der Karte wie ein Haus gezeichnet
 })();
 const GEO_TOWNS = { montepulciano: GEO_TOWN };

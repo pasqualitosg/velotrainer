@@ -7,6 +7,7 @@
 | `laub.webp` | Zweige, Reben, Gras | Einzelne Blätter (Eiche, Esche, Nadeln) aus EZ-Tree (MIT, siehe unten); Oliven, Reben und Gras selbst gezeichnet |
 | `baum.bin`, `baum_fern.webp`, `baum_fern_n.webp` | 16 Bäume, nah und als Fernbild | mit EZ-Tree erzeugt (MIT, siehe unten) |
 | `fahrer.bin` | Körper und Rennvelo | Körper: MakeHuman-Grundmodell, CC0; Velo, Helm und Brille selbst modelliert |
+| `leute.bin` | Fussgänger und Gäste in der Stadt | Körper: MakeHuman-Grundmodell, CC0; Haltungen, Schuhe und Kleidung selbst gerechnet |
 
 Erzeugt mit den Skripten in `tools/geo/`.
 

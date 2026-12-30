@@ -6,9 +6,9 @@
 const GEO_TILE = 128;
 const GEO_DATA_VERSION = 2;   // erhöhen, wenn sich Dateien in geo/ ändern
 const GEO_QUALITY = { // px = Bildpunkte auf dem Bildschirm, start = Anteil davon, der pro Bild gerechnet wird (Rest aus den Bildern davor)
-  maximal: { dpr: 3, px: 8.4e6, taa: 1, start: 0.67, msaa: 4, shadow: 4096, shR: 52, shFar: 3072, shFarR: 300, mid: 4096, trees: [75, 75], vines: [60, 480], grass: 7, grassR: 62, near: 330, npc: 3 },
-  hoch: { dpr: 2, px: 3.8e6, taa: 1, start: 0.67, msaa: 4, shadow: 2048, shR: 46, shFar: 2048, shFarR: 280, mid: 4096, trees: [62, 62], vines: [46, 420], grass: 5.5, grassR: 52, near: 300, npc: 3 },
-  mittel: { dpr: 1.5, px: 2.1e6, taa: 1, start: 0.6, msaa: 4, shadow: 1536, shR: 38, shFar: 1536, shFarR: 220, mid: 2048, trees: [42, 42], vines: [30, 280], grass: 3.4, grassR: 34, near: 230, npc: 2 },
+  maximal: { dpr: 3, px: 8.4e6, taa: 1, start: 0.67, msaa: 4, shadow: 4096, shR: 52, shFar: 3072, shFarR: 300, mid: 4096, trees: [75, 75], vines: [60, 480], grass: 7, grassR: 62, near: 330, npc: 3, walk: 9 },
+  hoch: { dpr: 2, px: 3.8e6, taa: 1, start: 0.67, msaa: 4, shadow: 2048, shR: 46, shFar: 2048, shFarR: 280, mid: 4096, trees: [62, 62], vines: [46, 420], grass: 5.5, grassR: 52, near: 300, npc: 3, walk: 8 },
+  mittel: { dpr: 1.5, px: 2.1e6, taa: 1, start: 0.6, msaa: 4, shadow: 1536, shR: 38, shFar: 1536, shFarR: 220, mid: 2048, trees: [42, 42], vines: [30, 280], grass: 3.4, grassR: 34, near: 230, npc: 2, walk: 5 },
   sparsam: { dpr: 1, px: 0.8e6, msaa: 0, shadow: 0, shR: 40, shFar: 0, shFarR: 0, mid: 2048, trees: [7, 26], vines: [16, 180], grass: 1.6, grassR: 18, near: 170, npc: 1 },
 };
 
@@ -42,6 +42,8 @@ async function loadGeoData(name, version, quality) {
 // --- Gelände und Strasse (reine Rechnung) ---------------------------------------------------
 // Piazza Grande: ebene, leicht geneigte Fläche; das 10-m-Höhenmodell ist dort von den Häusern verfälscht
 const GEO_SQUARE = { montepulciano: { p: [[315, 850], [348, 838], [358, 845], [366, 868], [350, 875], [351, 889.5], [331, 895], [323, 893]], at: [[362.3, 852, 598.95], [365.6, 859.3, 599.8], [362.4, 871.1, 601.25], [354.7, 873, 601.65], [346.9, 874.8, 601.9], [317, 870, 603.4], [331, 841, 602.9], [336, 893, 601.9]] } };
+// Offene Hallen am Corso: der Boden dahinter bleibt auf Strassenhöhe [von, bis, Seite (1 links, −1 rechts), Tiefe in m]
+const GEO_SINK = { montepulciano: [[6694, 6713, -1, 7]] };
 function createGeoGround(geo) {
   const { data } = geo; const D = data.dem; const F = data.far; const R = data.road; const N = R.x.length; const ST = 2;
   const rx = Float64Array.from(R.x, (v) => v / 100); const rn = Float64Array.from(R.y, (v) => v / 100); const rh = Float64Array.from(R.h, (v) => v / 100);
@@ -72,6 +74,7 @@ function createGeoGround(geo) {
     const l = Math.hypot(te, tn) || 1; te /= l; tn /= l;
     return { e, n, h, te, tn, yaw: Math.atan2(-te, tn), slope: (g(rh, i + 1) - g(rh, i - 1)) / (2 * ST) };
   }
+  const SINK = GEO_SINK[geo.name] || []; const deep = (s, left) => { for (const [a, b, side, m] of SINK) if (s > a && s < b && (side > 0) === left) return m; return 0; };
   const hash = new Map(); const key = (a, b) => a * 4096 + b;
   for (let i = 0; i < N; i++) { const k = key(Math.floor(rx[i] / 16) + 1000, Math.floor(rn[i] / 16) + 1000); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(i); }
   function nearRoad(e, n) {   // nächster Punkt der Strasse im Umkreis von rund 20 m
@@ -87,7 +90,7 @@ function createGeoGround(geo) {
   function base(e, n) { const h = demH(e, n); if (!SQ || Math.abs(e - SQ.m[0]) > 60 || Math.abs(n - SQ.m[1]) > 60) return h; const k = 1 - sm(1, 9, SQ.d(e, n)); return k > 0 ? h + (SQ.h(e, n) - h) * k : h; }
   function height(e, n) {
     const h = base(e, n); const q = nearRoad(e, n); if (!q || (q.s > bridge[0] && q.s < bridge[1])) return h;
-    const d = Math.abs(q.l) < q.d * 0.7 ? q.d : Math.abs(q.l); const w = half(q.s, q.l > 0) + (q.s < TOWN ? 1.4 : 0.6) + (q.s > 6270 && q.s < TOWN + 4 ? (q.l > 0 ? 9 : 2.4) : 0); const k = sm(w, w + (q.s < TOWN ? 9 : 5), d);
+    const d = Math.abs(q.l) < q.d * 0.7 ? q.d : Math.abs(q.l); const w = half(q.s, q.l > 0) + (q.s < TOWN ? 1.4 : 0.6) + (q.s > 6270 && q.s < TOWN + 4 ? (q.l > 0 ? 9 : 2.4) : 0) + (q.s > TOWN ? deep(q.s, q.l > 0) : 0); const k = sm(w, w + (q.s < TOWN ? 9 : 5), d);
     const hw = half(q.s, q.l > 0); const dip = 0.07 + 0.38 * (1 - sm(hw - 1.7, hw - 0.1, d)); return (q.h - dip) * (1 - k) + h * k;
   }
   return { at, height, demH, farH, nearRoad, half, clear, length, N, ST, rx, rn, rh, TOWN, bridge, sm };
@@ -211,12 +214,12 @@ function createGeoView(opts) {
   function wallAlong(s0, s1, side, off, h, th, style, col, o = {}) {
     for (let s = s0; s < s1 - 0.1; s += 3) { const e = Math.min(s1, s + 3); const p = at(s); const q = at(e); const L = s1 - s0; const pt = (r, d) => [r.e - r.tn * d * side, r.n + r.te * d * side]; const oa = off(s); const ob = off(e); const a = pt(p, oa); const b = pt(q, ob); const a2 = pt(p, oa + th); const b2 = pt(q, ob + th); const hs = h(s); const he = h(e); const K = tileOf(a[0], a[1]); const W = cell(K).w; const y0 = p.h - (o.deep || 0.6); const y1 = q.h - (o.deep || 0.6);
       const f = (m, n, ya, yb, yc, yd) => (side > 0 ? W.quad(m, n, ya, yb, yc, yd, s - s0, e - s0, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col) : W.quad(n, m, yb, ya, yd, yc, e - s0, s - s0, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col));
-      f(a, b, y0, y1, p.h + hs, q.h + he); const bk = o.back === undefined ? 0.6 : o.back; const g = (m, n, ya, yb, yc, yd) => (side > 0 ? W.quad(n, m, yb, ya, yd, yc, 0, 3, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col) : W.quad(m, n, ya, yb, yc, yd, 0, 3, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col)); g(a2, b2, p.h - bk, q.h - bk, p.h + hs, q.h + he); W.top([[...a, p.h + hs], [...b, q.h + he], [...b2, q.h + he], [...a2, p.h + hs]], 0, 11, 0.3, col.map((v) => v * 1.15)); }
+      f(a, b, y0, y1, p.h + hs, q.h + he); const bk = o.back === undefined ? 0.6 : o.back; const g = (m, n, ya, yb, yc, yd) => (side > 0 ? W.quad(n, m, yb, ya, yd, yc, 0, 3, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col) : W.quad(m, n, ya, yb, yc, yd, 0, 3, L, o.H || 99, p.h + (o.v || 0), style, 0.3, 0, 0, col)); g(a2, b2, p.h - bk, q.h - bk, p.h + hs, q.h + he); W.top([[...a, p.h + hs], [...b, q.h + he], [...b2, q.h + he], [...a2, p.h + hs]], 0, o.tp || 11, 0.3, col.map((v) => v * 1.15)); }
   }
   const ho = (l, d) => (s) => G.half(s, l) + d;
   wallAlong(32, 205, 1, ho(1, 0.25), (s) => 0.95 - 0.5 * sm(150, 205, s), 0.35, 11, STONE);            // Via Marche, links: Stützmauer unter den Oliven
   wallAlong(4855, 5075, 1, ho(1, 1.9), () => 0.75, 0.35, 11, STONE); wallAlong(5092, 5292, 1, ho(1, 1.9), () => 0.85, 0.35, 11, STONE); wallAlong(5312, 5500, 1, ho(1, 1.9), () => 0.7, 0.35, 11, STONE);
-  for (const [a, b] of [[4850, 5500], [5525, 5745]]) wallAlong(a, b, 1, ho(1, 0.02), () => 0.13, 1.85, 11, [0.30, 0.285, 0.255]);
+  for (const [a, b] of [[4850, 5500], [5525, 5745]]) wallAlong(a, b, 1, ho(1, 0.02), () => 0.13, 1.85, 20, [0.30, 0.285, 0.255], { tp: 20 });
   wallAlong(G.bridge[0], G.bridge[1], 1, ho(1, 0.1), () => 1.05, 0.4, 13, BRICK, { deep: 24, back: 24, H: 1.4, v: 0 }); wallAlong(G.bridge[0], G.bridge[1], -1, ho(0, 0.1), () => 1.05, 0.4, 13, BRICK, { deep: 24, back: 24, H: 1.4, v: 0 });
   wallAlong(6292, 6352, -1, ho(0, 1.6), () => 0.75, 0.4, 11, [0.36, 0.25, 0.17]);
   for (const f of geo.data.walls || []) for (let k = 0; k < f.p.length - 1; k++) { const a = f.p[k]; const b = f.p[k + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.ceil(L / 6); for (let q = 0; q < n; q++) { const m = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; const c = m(q / n); const d = m((q + 1) / n); cell(tileOf(c[0], c[1])).w.quad(c, d, G.height(c[0], c[1]) - 1.5, G.height(d[0], d[1]) - 1.5, f.top, f.top, (L * q) / n, (L * (q + 1)) / n, L, 99, f.top - 12, f.st, 0.4, 0, 0, f.st === 12 ? [0.215, 0.165, 0.120] : [0.29, 0.255, 0.195]); } }
@@ -284,6 +287,8 @@ const carMat = (dyn) => mat(new THREE.MeshLambertMaterial({ vertexColors: true, 
   const placeCar = (m, s, l, flip) => { const p = at(s); const e = p.e - p.tn * l; const n = p.n + p.te * l; m.position.set(e, Math.abs(l) < G.half(s, l > 0) ? p.h + roadY : G.height(e, n) + 0.03, -n); m.rotation.y = p.yaw + (flip ? Math.PI : 0); m.rotation.x = (flip ? -1 : 1) * Math.atan(p.slope); };
   [[4800, 8.2, 0], [4806, 8.6, 1], [4826, 8.4, 0], [4890, 8.6, 1], [5532, -6.1, 0], [5539, -6.1, 1], [5561, -6.2, 0], [5604, -6.1, 0], [5611, -6.2, 0], [5652, -6.1, 1], [5702, -6.2, 0], [5775, 6.4, 1], [5782, 6.4, 0], [5806, 6.5, 0], [5835, 6.4, 1], [6262, 6.6, 0], [6268, 6.6, 0], [6447, 4.6, 0]].forEach(([s, l, f], i) => { if (Math.abs(l) + 1.1 < G.clear(s, l > 0)) placeCar(car(i), s, l, f); });
   for (const g of props.values()) { const b = keep(g.build()); const m = new THREE.Mesh(b, matProp); m.castShadow = Q.shadow > 0; world.add(m); }
+  const squares = ride.geo === 'montepulciano' ? [[336, 869, 11, 13, 9]].map(([e, n, rx, ry, k]) => ({ e: 726000 + e - geo.data.origin[0], n0: 4774000 + n - geo.data.origin[1], rx, ry, n: k })) : [];
+  const people = marks && geo.nature.people && Q.walk ? createGeoPeople({ THREE, stage, nature: geo.nature, Q, keep, G, at, TOWN, seats: marks.seats, pots: houses.out.pots, sm, roadY, squares, rng: kit.rng }) : null;
   const traffic = [0, 1].map((i) => { const m = car(i * 2 + 1); stage.movers.add(m); m.material = carMat(stage.track(m)); return { m, s: -1e4, v: 13 + i * 2, wait: 4 + i * 9 }; });
 
   // --- Fahrer, Sammelstücke, Tore --------------------------------------------------------------------------------
@@ -345,7 +350,8 @@ const carMat = (dyn) => mat(new THREE.MeshLambertMaterial({ vertexColors: true, 
     dt = Math.min(0.1, dt); time += dt; U.uTime.value = time % 4000; curS = clamp(st.dist, 0, G.length - 0.5); const jump = lastS === null || Math.abs(curS - lastS) > 70;
     if (jump) { camInit = false; queue.length = 0; for (const c of corridor.values()) if (c.state === 1) c.state = 0; near(curS, true); for (let i = 0; i < 9 && queue.length; i++) buildNear(queue.shift()); for (const it of items) { if (it.m) freeItem(it); it.state = it.s < curS - 2 ? it.state || 3 : 0; } npcs.forEach((n, i) => { n.ds = 70 + i * 140; }); for (const t of traffic) t.s = -1e4; } else { if (queue.length) buildNear(queue.shift()); if (Math.floor(curS / 12) !== Math.floor(lastS / 12)) near(curS); }
     lastS = curS; for (const c of corridor.values()) if (c.tex && c.fade < 1) { c.fade = Math.min(1, c.fade + dt * 2.5); c.mat.userData.uni.uNk.value = c.fade; c.rmat.userData.uni.uNk.value = c.fade; }
-    if (Math.abs(curS - vegS) > (opts.quality === 'mittel' ? 7 : 9)) { vegS = curS; plants.fill(curS + 12); }
+    if (Math.abs(curS - vegS) > (opts.quality === 'mittel' ? 7 : 9)) { vegS = curS; plants.fill(curS + 12); if (people) { const q = at(curS + 20); people.fill(q.e, q.n); } }
+    if (people) people.update(dt, curS, jump, st.v);
     // Fahrer
     const h0 = at(curS - 4).yaw; const h1 = at(curS + 6).yaw; let c = h1 - h0; if (c > Math.PI) c -= 2 * Math.PI; if (c < -Math.PI) c += 2 * Math.PI; turn += (c / 10 - turn) * Math.min(1, dt * 4); const old = player.root.position.clone(); place(player.root, curS, lane(curS)); moveD.subVectors(player.root.position, old); if (jump) moveD.set(0, 0, 0); player.update(dt, st.v, st.paused ? 0 : st.cad, st.rel, -turn * st.v * 0.9);
     const lead = clamp(seriesAt(route.d, st.tw) - st.dist, -20, 30) + 3 + Math.sin(time * 0.13) * 1.1; mateS += (lead - mateS) * Math.min(1, dt * 1.5); const ms = curS + mateS; const ml = lane(ms) + (G.half(ms, true) + G.half(ms, false) > 4.6 ? 1.25 : 0.9); place(mate.root, ms, ml); mate.update(dt, st.v, st.paused ? 0 : 82 + Math.sin(time * 0.05) * 4, st.rel, -turn * st.v * 0.9); mate.label.visible = camMode !== 'ego' || mateS > 3; mate.root.visible = ms < G.length - 1;
@@ -355,7 +361,7 @@ const carMat = (dyn) => mat(new THREE.MeshLambertMaterial({ vertexColors: true, 
     for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.t += dt; const p = b.m.geometry.attributes.position; b.v.forEach((v, k) => p.setXYZ(k, v[0] * b.t, v[1] * b.t - 2.4 * b.t * b.t, v[2] * b.t)); p.needsUpdate = true; b.m.material.opacity = Math.max(0, 1 - b.t / 0.9); if (b.t > 0.9) { world.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); bursts.splice(i, 1); } }
     for (const g of gates) if (!g.done && g.s < curS && g.s > curS - 12) { g.done = true; if (onGate) onGate(g); }
     updateCamera(dt, st); { const d = camera.getWorldDirection(v3()); plants.grass(camera.position.x + d.x * Q.grassR * 0.55, -(camera.position.z + d.z * Q.grassR * 0.55), surface, jump); if (jump) { stage.refreshFar(); stage.cut(); } }
-    if (Q.shadow) { const d = camera.getWorldDirection(v3()); const f = Math.hypot(d.x, d.z) || 1; const c = camera.position; const y = at(curS).h; const near = v3(c.x + (d.x / f) * Q.shR * 0.72, y, c.z + (d.z / f) * Q.shR * 0.72); const a = at(curS + Q.shFarR * 0.45); const pp = player.root.position; const mp = mate.root.position; const pts = [pp]; if (mate.root.visible) pts.push(mp); for (const n of npcs) { const on = n.m.root.visible && n.m.root.position.distanceTo(pp) < 22; n.m.shadow(on); if (on) pts.push(n.m.root.position); } for (const t of traffic) { const on = t.m.visible && t.m.position.distanceTo(pp) < 24; t.m.castShadow = on; if (on) pts.push(t.m.position); } let R = 0; const ct = v3(); for (const q of pts) ct.add(q); ct.divideScalar(pts.length); for (const q of pts) R = Math.max(R, q.distanceTo(ct)); R += 1.9; R = R < 6 ? 6 : R < 12 ? 12 : 26; ct.y += 0.6; stage.aim(near, v3(a.e, a.h, -a.n), ct, R); }
+    if (Q.shadow) { const d = camera.getWorldDirection(v3()); const f = Math.hypot(d.x, d.z) || 1; const c = camera.position; const y = at(curS).h; const near = v3(c.x + (d.x / f) * Q.shR * 0.72, y, c.z + (d.z / f) * Q.shR * 0.72); const a = at(curS + Q.shFarR * 0.45); const pp = player.root.position; const mp = mate.root.position; const pts = [pp]; if (mate.root.visible) pts.push(mp); for (const n of npcs) { const on = n.m.root.visible && n.m.root.position.distanceTo(pp) < 22; n.m.shadow(on); if (on) pts.push(n.m.root.position); } for (const t of traffic) { const on = t.m.visible && t.m.position.distanceTo(pp) < 24; t.m.castShadow = on; if (on) pts.push(t.m.position); } if (people) for (const w of people.walkers) { const on = w.q.visible && w.root.position.distanceTo(pp) < 13; w.q.castShadow = on; if (on) pts.push(w.root.position); } let R = 0; const ct = v3(); for (const q of pts) ct.add(q); ct.divideScalar(pts.length); for (const q of pts) R = Math.max(R, q.distanceTo(ct)); R += 1.9; R = R < 6 ? 6 : R < 12 ? 12 : 26; ct.y += 0.6; stage.aim(near, v3(a.e, a.h, -a.n), ct, R); }
     adapt(dt); stage.render();
   }
   const gates = []; { let t = 0; let last = 0; for (const q of ride.segments) { const p = q.power === undefined ? 0 : q.power; if (p >= 0.9 && last < p - 0.03) gates.push({ s: sAtT(t), done: false }); last = p; t += q.duration; } }
@@ -366,7 +372,7 @@ const carMat = (dyn) => mat(new THREE.MeshLambertMaterial({ vertexColors: true, 
   function warmup() { stage.compile(); }
   function dispose() { dead = true; for (const it of items) freeItem(it); for (const c of corridor.values()) { if (c.near) c.near.geometry.dispose(); if (c.tex) c.tex.dispose(); } player.free(); mate.free(); for (const n of npcs) n.m.free(); riders.dispose(); plants.dispose(); stage.dispose(); kit.dispose(); for (const o of own) if (o.dispose) o.dispose(); renderer.dispose(); }
   const ambience = () => ({ night: 0, sea: 0, snow: 0, tunnel: 0, lava: 0, desert: 0, storm: 0 });
-  return { frame, resize, dispose, warmup, setCamera, nextCamera, playShot, snapshot, ambience, get camera() { return camMode; }, items, stats, CAMS, renderer, get info() { return renderer.info.render; }, sAtMin: (m) => sAtT(m * 60), _: { camera, world, G, corridor, stage, plants, uGk, houses } };
+  return { frame, resize, dispose, warmup, setCamera, nextCamera, playShot, snapshot, ambience, get camera() { return camMode; }, items, stats, CAMS, renderer, get info() { return renderer.info.render; }, sAtMin: (m) => sAtT(m * 60), _: { people, camera, world, G, corridor, stage, plants, uGk, houses } };
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = { createGeoGround };
