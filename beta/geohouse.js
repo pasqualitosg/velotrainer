@@ -54,7 +54,7 @@ vec3 facade(){ gHor=0.40;
 }`;
 
 function createGeoHouses(o) {
-  const { THREE, stage, Q, G, geo, keep, quality, rng, tileOf, cell, lin } = o; const { mat } = stage; const clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const lerp = (a, b, t) => a + (b - a) * t; const deep = quality === 'sparsam' ? 0 : quality === 'hoch' ? 30 : 22;
+  const { THREE, stage, Q, G, geo, keep, quality, rng, tileOf, cell, lin } = o; const { mat } = stage; const clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const lerp = (a, b, t) => a + (b - a) * t; const deep = quality === 'sparsam' ? 0 : quality === 'mittel' ? 22 : 32;
   class Walls {
     constructor() { this.p = []; this.n = []; this.f = []; this.s = []; this.c = []; this.i = []; this.g = []; }
     quad(a, b, ya0, yb0, ya1, yb1, u0, u1, L, H, y0, style, seed, front, on, col, sa = y0, sb = y0) { // a → b: Aussenseite rechts davon; sa/sb = Strassenhöhe

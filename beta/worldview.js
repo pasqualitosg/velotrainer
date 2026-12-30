@@ -12,6 +12,7 @@
 
 const WORLD_SCALE = 1.6;
 const WORLD_QUALITY = {
+  maximal: { dpr: 3, px: 8.4e6, shadow: 4096, view: 1150, dens: 1, npc: 4, stars: 1 },
   hoch: { dpr: 2, px: 2.6e6, shadow: 2048, view: 1150, dens: 1, npc: 4, stars: 1 },
   mittel: { dpr: 1.25, px: 1.4e6, shadow: 1024, view: 860, dens: 0.65, npc: 3, stars: 1 },
   sparsam: { dpr: 1, px: 0.75e6, shadow: 0, view: 620, dens: 0.35, npc: 2, stars: 1 },
@@ -70,10 +71,10 @@ function createWorldRiders(THREE, kit, matProp, Q) {
       update(dt, v, cad, effort, curve) {
         st.crank += (cad / 60) * 2 * Math.PI * dt; st.wheel += (v * dt) / 0.342; wF.rotation.x = wR0.rotation.x = -st.wheel; crank.rotation.x = -st.crank;
         const wantStand = effort > 1.03 && cad > 30 ? 1 : 0; st.stand += (wantStand - st.stand) * Math.min(1, dt * 1.2); const sd = st.stand; const sw = Math.sin(st.crank);
-        const targetRoll = clamp(-curve * 9, -0.3, 0.3); st.roll += (targetRoll - st.roll) * Math.min(1, dt * 3); lean.rotation.z = st.roll; bike.rotation.z = sw * 0.13 * sd; body.position.x = -sw * 0.05 * sd; body.position.y = sd * 0.1 + Math.abs(Math.cos(st.crank)) * 0.03 * sd; body.position.z = -sd * 0.12; upper.rotation.z = -sw * (0.02 + 0.05 * sd); upper.rotation.x = -sd * 0.06 + Math.sin(st.crank * 2) * 0.006; upper.rotation.y = sw * 0.02;
+        const targetRoll = clamp(-curve * 9, -0.3, 0.3); st.roll += (targetRoll - st.roll) * Math.min(1, dt * 3); lean.rotation.z = st.roll; bike.rotation.z = -sw * 0.13 * sd; body.position.x = -sw * 0.05 * sd; body.position.y = sd * 0.1 + Math.abs(Math.cos(st.crank)) * 0.03 * sd; body.position.z = -sd * 0.12; upper.rotation.z = sw * (0.02 + 0.05 * sd); upper.rotation.x = -sd * 0.06 + Math.sin(st.crank * 2) * 0.006; upper.rotation.y = sw * 0.02;
         for (const l of legs) {
-          const a = st.crank + (l.s > 0 ? 0 : Math.PI); const pz = R.bb[2] - Math.sin(a) * R.crank; const py = R.bb[1] - Math.cos(a) * R.crank + 0.115; const hz = R.hip[2]; const hy = R.hip[1]; const ty = py - body.position.y; const tz = pz + 0.055 - body.position.z; const k = limb2(hz, hy, tz, ty, R.thigh, R.shin); const x = l.s * R.hip[0]; const px = l.s * 0.095 + (sw * 0.13 * sd) * -0.3;
-          l.th.position.set(x, hy, hz); l.th.rotation.x = -k.t1; l.sh.position.set(x, k.ky, k.kx); l.sh.rotation.x = -k.t2; l.ft.position.set(px, ty, tz); l.ft.rotation.x = -0.12 - Math.sin(a - 0.6) * 0.22;
+          const a = st.crank + (l.s > 0 ? 0 : Math.PI); const pz = R.bb[2] + Math.sin(a) * R.crank; const py = R.bb[1] - Math.cos(a) * R.crank + 0.115; const hz = R.hip[2]; const hy = R.hip[1]; const ty = py - body.position.y; const tz = pz + 0.055 - body.position.z; const k = limb2(hz, hy, tz, ty, R.thigh, R.shin); const x = l.s * R.hip[0]; const px = l.s * 0.095 + (sw * 0.13 * sd) * 0.3;
+          l.th.position.set(x, hy, hz); l.th.rotation.x = -k.t1; l.sh.position.set(x, k.ky, k.kx); l.sh.rotation.x = -k.t2; l.ft.position.set(px, ty, tz); l.ft.rotation.x = -0.24 - Math.sin(a - 0.35) * 0.17;
         }
       },
       free() { for (const g of Object.values(P)) g.dispose(); blob.geometry.dispose(); if (label) { label.material.map.dispose(); label.material.dispose(); } },
@@ -267,7 +268,7 @@ function createWorldView(opts) {
       for (let o = 0; o < 4; o++) { const f = 4 << o; a += amp * noise((x / N) * f, (y / N) * f, f); b += amp * noise((x / N) * f * 2 + 0, (y / N) * f * 2, f * 2); c += amp * noise((x / N) * f, (y / N) * f + 0, f) * (o % 2 ? -1 : 1); amp *= 0.55; }
       d[i] = clamp(128 + a * 150, 0, 255); d[i + 1] = clamp(128 + b * 150, 0, 255); d[i + 2] = clamp(128 + c * 170, 0, 255); d[i + 3] = 255;
     }
-    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Q === WORLD_QUALITY.hoch ? 8 : 2; t.needsUpdate = true; return t;
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Q.dpr >= 2 ? 8 : 2; t.needsUpdate = true; return t;
   }
   const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const U = {
