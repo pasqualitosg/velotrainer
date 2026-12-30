@@ -1,0 +1,5 @@
+import * as THREE from 'three'; import { Tree } from './ezt/tree.js'; import { SPECS } from './specs.js';
+import oak from './ezt/assets/leaves/oak_color.png'; import ash from './ezt/assets/leaves/ash_color.png'; import pine from './ezt/assets/leaves/pine_color.png'; import barkO from './ezt/assets/bark/oak_color_1k.jpg'; import barkW from './ezt/assets/bark/willow_color_1k.jpg';
+window.THREE=THREE; window.SPECS=SPECS; window.IMG={oak,ash,pine,barkO,barkW};
+class T extends Tree { generateBranch(b){ const a=this.branches.verts.length/3, i=this.branches.indices.length, l=this.leaves.verts.length/3; super.generateBranch(b); (this.rec=this.rec||[]).push({lv:b.level,a,b:this.branches.verts.length/3,i,j:this.branches.indices.length,l,m:this.leaves.verts.length/3,r:b.radius}); } }
+window.makeTree=(i)=>{ const S=SPECS[i]; const t=new T(); t.rec=[]; t.options.copy(S.o); t.branchQueue=[]; t.generate(); return { S, rec:t.rec, bp:t.branches.verts, bn:t.branches.normals, bu:t.branches.uvs, bi:t.branches.indices, lp:t.leaves.verts, ln:t.leaves.normals, lu:t.leaves.uvs, li:t.leaves.indices }; };

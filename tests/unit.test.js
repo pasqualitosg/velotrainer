@@ -461,6 +461,13 @@ test('Echte Strecke: vermessene Landschaft passt zur Strasse', () => {
   let close = 9; for (const b of data.bld) { if (b[0] === 9) continue; for (let k = 0; k < b[4]; k++) { const q = G.nearRoad(b[5][k * 2] / 10, b[5][k * 2 + 1] / 10); if (q && q.d < close) close = q.d; } }
   assert.ok(close > 1.6, `Haus ${close} m neben der Strassenmitte`);                    // kein Haus steht auf der Fahrbahn
 });
+test('Echte Strecke: Fotostoffe, Bäume und Fahrer sind vollständig', () => {
+  const dir = path.join(__dirname, APP, 'geo'); for (const n of ['himmel.webp', 'stoff.webp', 'stoff_n.webp', 'laub.webp', 'baum_fern.webp', 'baum_fern_n.webp', 'QUELLEN.md']) assert.ok(fs.statSync(path.join(dir, 'natur', n)).size > 500, n);
+  for (const n of ['weit10.jpg', 'weit30.jpg']) assert.ok(fs.existsSync(path.join(dir, 'montepulciano', n)), n);
+  const { geoPack } = require(path.join(__dirname, APP, 'geolight.js')); const read = (n) => { const b = fs.readFileSync(path.join(dir, 'natur', n)); return geoPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+  const T = read('baum.bin'); assert.equal(T.H.length, 16); for (const t of T.H) for (const [o, nv, ni] of t.L) { assert.ok(nv > 100 && ni % 3 === 0 && T.o + o + nv * 6 <= T.buf.byteLength, t.n); }
+  const F = read('fahrer.bin'); for (const k of ['bike', 'wheel', 'crank', 'pedal', 'gear']) assert.ok(F.H.parts[k][4] > 100, k); const [,,,,, i, nv, ni] = F.H.body; const ix = new Uint16Array(F.buf, F.o + i, ni); assert.ok(ix.every((v) => v < nv));
+});
 test('Echte Strecke: mehr Leistung ist schneller, weniger Gewicht auch', () => {
   const r = REAL_RIDES[0]; const time = (ftp, kg) => wr.worldPlan(r, ftp, (p, q, c) => f.speedForPower(p, q, kg, c)).ride.estimate;
   assert.ok(time(250, 90) < time(200, 90) && time(200, 90) < time(150, 90) && time(200, 75) < time(200, 90));

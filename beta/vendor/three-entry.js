@@ -5,4 +5,5 @@ export { WebGLRenderer, Scene, PerspectiveCamera, OrthographicCamera, Group, Obj
   DirectionalLight, HemisphereLight, AmbientLight, PointLight, Fog, Color, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Sphere, MathUtils,
   DataTexture, CanvasTexture, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, SRGBColorSpace, NoColorSpace,
   BackSide, FrontSide, DoubleSide, AdditiveBlending, NormalBlending, PCFShadowMap, BasicShadowMap, NeutralToneMapping, ACESFilmicToneMapping, AgXToneMapping, NoToneMapping,
-  CatmullRomCurve3, DynamicDrawUsage, REVISION } from 'three';
+  CatmullRomCurve3, DynamicDrawUsage, WebGLRenderTarget, HalfFloatType, FloatType, DepthTexture, UnsignedIntType, UnsignedInt248Type, DepthStencilFormat, DepthFormat, DataArrayTexture, CustomToneMapping,
+  MeshDepthMaterial, RGBADepthPacking, NearestFilter, ClampToEdgeWrapping, RGFormat, RedFormat, InstancedBufferGeometry, Matrix3, Texture, REVISION } from 'three';
