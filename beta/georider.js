@@ -14,7 +14,7 @@ const GEO_BODY_F = `
 varying vec3 vR; varying vec2 vB; uniform vec3 uCol[6]; uniform float uEgo; varying vec3 vL0;
 float ed(float x,float w){ return smoothstep(-w,w,x); }
 vec3 body(){
-  float part=floor(vB.x+0.5); float y=vR.y; float pw=0.0015+length(fwidth(vR))*0.5; if(uEgo>0.5&&(part<-0.5||(part==0.0&&y>-0.02)||(part==1.0&&vB.y<0.86))) discard;
+  float part=floor(vB.x+0.5); float y=vR.y; float pw=0.0015+length(fwidth(vR))*0.5; if(uEgo>0.5&&(part<-0.5||(part==0.0&&y>-0.02)||(part==1.0&&vB.y<0.35))) discard;
   vec3 skin=vec3(0.43,0.275,0.205); vec4 n1=texture2D(uNoise,vR.xy*3.1+vR.z*1.7); vec4 n2=texture2D(uNoise,vec2(vR.x*7.0+vR.z*5.0,vR.y*9.0)); vec3 c; float cloth=0.0; gGloss=0.0;
   vec3 sk=skin*(0.84+0.32*n1.r); sk=mix(sk,sk*vec3(1.12,0.86,0.80),smoothstep(0.5,0.8,n1.g)*0.5);
   if(part==0.0){
@@ -70,7 +70,7 @@ function createGeoRiders(THREE, stage, nature, Q, helper) {
     const st = { crank: c.phase || 0, wheel: 0, stand: 0, roll: 0, foot: 0, push: 0.7, t: 0, yaw: 0, look: 0, seed: (c.phase || 0) * 1.7 + 0.3 }; const v1 = new THREE.Vector3(); const v2 = new THREE.Vector3(); const hip = new THREE.Vector3(); const ank = new THREE.Vector3(); const knee = new THREE.Vector3(); const M = new THREE.Matrix4(); const T = new THREE.Matrix4(); const T2 = new THREE.Matrix4();
     const setBone = (out, w, dir, rInv, rest) => { M.copy(basis(dir, X)).multiply(rInv); T.makeTranslation(w.x, w.y, w.z); T2.makeTranslation(-rest.x, -rest.y, -rest.z); out.copy(T).multiply(M).multiply(T2); };
     return {
-      root, label, o: c, st, dyn, shadow(on) { lean.traverse((m) => { if (m.isMesh) m.castShadow = on; }); }, ego(on) { ego.value = on ? 1 : 0; uElb.value.w = ego.value; },
+      root, label, o: c, st, dyn, shadow(on) { lean.traverse((m) => { if (m.isMesh) m.castShadow = on; }); }, ego(on) { ego.value = on ? 1 : 0; uElb.value.w = 0; },
       update(dt, v, cad, effort, curve) {
         // Kurbel vorwärts: oben nach vorne (−z). Ohne Treten rollen die Füsse waagrecht aus, im Stand steht der linke Fuss am Boden
         if (label) { label.position.copy(root.position); label.position.y += 2.05; }

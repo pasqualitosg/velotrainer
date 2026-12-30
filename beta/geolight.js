@@ -18,7 +18,7 @@ vec3 geoTone(vec3 c){ // Filmkurve: weiche Lichter, satte Mitten, Farben laufen 
 
 const GEO_COMMON = `
 uniform vec3 uSun; uniform vec3 uGeoSun; uniform vec3 uSH[9]; uniform sampler2D uSkyT; uniform float uHz; uniform sampler2D uNoise; uniform float uTime; uniform highp sampler2DArray uStoff; uniform highp sampler2DArray uStoffN; uniform float uCloud; uniform float uFrame; uniform float uBias;
-vec3 gN; float gAO; float gGloss; vec3 gTrans; float gSh; float gMetal; float gHor; float gSheen; float gDynS; uniform float uMvId;
+vec3 gN; float gAO; float gGloss; vec3 gTrans; float gSh; float gMetal; float gHor; float gWarm; float gSheen; float gDynS; uniform float uMvId;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec3 skyLod(vec3 d,float lod){ vec2 uv=vec2(atan(d.x,-d.z)*0.15915494+0.5,1.0-acos(clamp(d.y,-1.0,1.0))*0.31830989/0.53467); vec3 s=pow(textureLod(uSkyT,vec2(uv.x,clamp(uv.y,0.004,0.998)),lod).rgb,vec3(2.2)); return s/max(vec3(1.0)-s,vec3(0.035)); }
 vec3 skyCol(vec3 d){ return skyLod(d,5.0); }
@@ -48,7 +48,7 @@ const GEO_LIGHTS = `
   }
 #endif
   if(uCloud>0.0){ float c=texture2D(uNoise,vW.xz*0.00016+vec2(uTime*0.00006,0.0)).a*0.7+texture2D(uNoise,vW.xz*0.0006).g*0.3; sh*=1.0-uCloud*smoothstep(700.0,1900.0,cD)*smoothstep(0.52,0.66,c); }
-  vec3 S=uGeoSun*sh; vec3 E=shE(N)*gAO; vec3 alb=diffuseColor.rgb*(1.0-gMetal);
+  vec3 S=uGeoSun*sh; vec3 E=shE(N)*gAO; if(gWarm>0.0) E=mix(E,vec3(dot(E,vec3(0.3,0.59,0.11)))*vec3(1.17,1.0,0.80),gWarm); vec3 alb=diffuseColor.rgb*(1.0-gMetal);
   reflectedLight.directDiffuse+=alb*S*max(nl,0.0); reflectedLight.indirectDiffuse+=alb*E;
   if(gTrans.g>0.0) reflectedLight.directDiffuse+=gTrans*S*(max(-nl,0.0)*0.75+0.25*pow(max(dot(-V,uSun),0.0),3.0));
   if(gSheen>0.0){ float f=pow(1.0-max(dot(N,V),0.0),3.0)*gSheen; reflectedLight.indirectDiffuse+=(diffuseColor.rgb*0.6+0.06)*f*(E+S*max(nl,0.0)*0.6); }
@@ -107,7 +107,7 @@ function createGeoStage(o) {
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${m.vb || ''}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${m.vn || ''}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq=vec4(transformed,1.0); vec3 nq=objectNormal;\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq; mat3 im=mat3(instanceMatrix); nq=im*(nq/vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])));\n#endif\nvW=(modelMatrix*wq).xyz; vNw=normalize(mat3(modelMatrix)*nq);\n${m.vw || ''}\n}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', glsl(`#include <common>\nvarying vec3 vW; varying vec3 vNw;\n${GEO_COMMON}\n${m.dyn ? 'uniform float uDyn;' : ''}\n${m.fp || ''}`))
-        .replace('#include <map_fragment>', glsl(`gN=normalize(vNw)${m.two ? '*(gl_FrontFacing?1.0:-1.0)' : ''}; gAO=1.0; gGloss=0.0; gTrans=vec3(0.0); gSh=1.0; gMetal=0.0; gHor=0.0; gSheen=0.0; gDynS=0.0;\n${m.fc || '#include <map_fragment>'}`)).replace('#include <color_fragment>', m.vc ? '#include <color_fragment>' : '').replace('#include <alphatest_fragment>', glsl(`#include <alphatest_fragment>\n${m.fa || ''}`))
+        .replace('#include <map_fragment>', glsl(`gN=normalize(vNw)${m.two ? '*(gl_FrontFacing?1.0:-1.0)' : ''}; gAO=1.0; gGloss=0.0; gTrans=vec3(0.0); gSh=1.0; gMetal=0.0; gHor=0.0; gWarm=0.0; gSheen=0.0; gDynS=0.0;\n${m.fc || '#include <map_fragment>'}`)).replace('#include <color_fragment>', m.vc ? '#include <color_fragment>' : '').replace('#include <alphatest_fragment>', glsl(`#include <alphatest_fragment>\n${m.fa || ''}`))
         .replace('#include <lights_fragment_begin>', glsl(GEO_LIGHTS)).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '')
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;')
         .replace('#include <opaque_fragment>', glsl(`${m.fe || ''}\n#include <opaque_fragment>\ngl_FragColor.rgb=haze(gl_FragColor.rgb,vW);${m.dyn ? `\ngl_FragColor.a=${m.dynV || 'uDyn'};` : m.leaf || base.transparent ? '' : '\nif(gDynS>0.5) gl_FragColor.a=100.0;'}`)).replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(/interleavedGradientNoise\( gl_FragCoord\.xy \)/g, 'interleavedGradientNoise( gl_FragCoord.xy + uFrame * 5.588238 )'));
