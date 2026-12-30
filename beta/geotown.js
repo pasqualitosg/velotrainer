@@ -128,7 +128,7 @@ const GEO_TOWN = (() => {
   // Seitenwände, die anders aussehen als die Strassenfront
   const side = { 148: { c: [228, 190, 142], fl: 4, sh: 'gruen', cl: 0.3, bw: 3.0, win: [0.42, 1.2] } };
   // Höhen bis zur Traufe (m), wo die Fotos etwas anderes zeigen als die Schätzung nach Haustyp
-  const h = { 167: 13.0, 44: 9.8, 48: 15.0, 53: 15.0, 26: 10.6, 136: 13.2, 148: 14.6, 72: 13.6, 70: 13.6, 75: 13.2, 80: 12.4, 79: 12.4, 217: 14.8, 393: 15.2, 278: 14.2, 400: 16.5, 387: 15.6, 391: 15.6, 351: 13.4 };
+  const h = { 953: 8.5, 167: 13.0, 44: 9.8, 48: 15.0, 53: 15.0, 26: 10.6, 136: 13.2, 148: 14.6, 72: 13.6, 70: 13.6, 75: 13.2, 80: 12.4, 79: 12.4, 217: 14.8, 393: 15.2, 278: 14.2, 400: 16.5, 387: 15.6, 391: 15.6, 351: 13.4 };
   return { from: 6300, L, R, b, side, h, skip: [97] };   // 97 = Treppe vor Sant'Agostino, auf der Karte wie ein Haus gezeichnet
 })();
 const GEO_TOWNS = { montepulciano: GEO_TOWN };

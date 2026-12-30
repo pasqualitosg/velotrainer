@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js, rides.js,
 // worldroutes.js, worlds.js, worldscenes.js, worldkit.js, worldview.js, geolight.js, georider.js, geoplants.js, geohouse.js, geoview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
