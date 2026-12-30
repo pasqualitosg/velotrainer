@@ -47,6 +47,45 @@ function installWorldFog(THREE) {
   S.fog_fragment = 'float wFog = 1.0 - exp(-pow(vFogDepth * uFogD, 1.7)); gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vFogDir)), wFog);';
 }
 
+// Velofahrer, Namensschild und Leucht-Texturen (auch für geoview.js)
+function createWorldRiders(THREE, kit, matProp, Q) {
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  function limb2(ax, ay, bx, by, l1, l2) { // Knie nach vorne (−z); Rückgabe: Winkel um x für beide Glieder
+    const dx = bx - ax; const dy = by - ay; const d = Math.min(l1 + l2 - 0.002, Math.max(0.05, Math.hypot(dx, dy))); const a = Math.atan2(dx, -dy); const k = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)); const t1 = a - k; const kx = ax + Math.sin(t1) * l1; const ky = ay - Math.cos(t1) * l1; return { t1, t2: Math.atan2(bx - kx, ky - by), kx, ky };
+  }
+  const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 2, 64, 64, 63); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const matBlob = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, fog: false });
+
+  function makeRider(o) {
+    const P = kit.riderParts(o); const R = kit.RIDER; const root = new THREE.Group(); const lean = new THREE.Group(); root.add(lean); const mk = (g) => { const m = new THREE.Mesh(g, matProp); m.castShadow = Q.shadow > 0; m.receiveShadow = false; return m; };
+    const bike = new THREE.Group(); lean.add(bike); bike.add(mk(P.bike)); const wF = mk(P.wheel); const wR0 = mk(P.wheel); wF.position.set(0, 0.342, -0.6); wR0.position.set(0, 0.342, 0.42); const crank = mk(P.crank); crank.position.set(...R.bb); bike.add(wF, wR0, crank);
+    const body = new THREE.Group(); lean.add(body); const upper = mk(P.upper); upper.position.set(0, 0.99, 0.2); body.add(upper);
+    const legs = [-1, 1].map((s) => { const th = mk(P.thigh); const sh = mk(P.shin); const ft = mk(P.shoe); body.add(th, sh, ft); return { s, th, sh, ft }; });
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.3), matBlob); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.025; blob.renderOrder = 2; root.add(blob); if (Q.shadow) blob.material = matBlob;
+    let label = null; if (o.name) { label = textSprite(o.name); label.position.set(0, 2.25, 0); root.add(label); }
+    const st = { crank: o.phase || 0, wheel: 0, stand: 0, roll: 0 };
+    return {
+      root, label, upper, bike, legs, o,
+      update(dt, v, cad, effort, curve) {
+        st.crank += (cad / 60) * 2 * Math.PI * dt; st.wheel += (v * dt) / 0.342; wF.rotation.x = wR0.rotation.x = -st.wheel; crank.rotation.x = -st.crank;
+        const wantStand = effort > 1.03 && cad > 30 ? 1 : 0; st.stand += (wantStand - st.stand) * Math.min(1, dt * 1.2); const sd = st.stand; const sw = Math.sin(st.crank);
+        const targetRoll = clamp(-curve * 9, -0.3, 0.3); st.roll += (targetRoll - st.roll) * Math.min(1, dt * 3); lean.rotation.z = st.roll; bike.rotation.z = sw * 0.13 * sd; body.position.x = -sw * 0.05 * sd; body.position.y = sd * 0.1 + Math.abs(Math.cos(st.crank)) * 0.03 * sd; body.position.z = -sd * 0.12; upper.rotation.z = -sw * (0.02 + 0.05 * sd); upper.rotation.x = -sd * 0.06 + Math.sin(st.crank * 2) * 0.006; upper.rotation.y = sw * 0.02;
+        for (const l of legs) {
+          const a = st.crank + (l.s > 0 ? 0 : Math.PI); const pz = R.bb[2] - Math.sin(a) * R.crank; const py = R.bb[1] - Math.cos(a) * R.crank + 0.115; const hz = R.hip[2]; const hy = R.hip[1]; const ty = py - body.position.y; const tz = pz + 0.055 - body.position.z; const k = limb2(hz, hy, tz, ty, R.thigh, R.shin); const x = l.s * R.hip[0]; const px = l.s * 0.095 + (sw * 0.13 * sd) * -0.3;
+          l.th.position.set(x, hy, hz); l.th.rotation.x = -k.t1; l.sh.position.set(x, k.ky, k.kx); l.sh.rotation.x = -k.t2; l.ft.position.set(px, ty, tz); l.ft.rotation.x = -0.12 - Math.sin(a - 0.6) * 0.22;
+        }
+      },
+      free() { for (const g of Object.values(P)) g.dispose(); blob.geometry.dispose(); if (label) { label.material.map.dispose(); label.material.dispose(); } },
+    };
+  }
+  function textSprite(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '600 34px Barlow, "Segoe UI", sans-serif'; const w = Math.min(244, x.measureText(text).width + 36); x.fillStyle = 'rgba(15,28,38,0.72)'; const l = (256 - w) / 2; x.beginPath(); if (x.roundRect) x.roundRect(l, 8, w, 48, 24); else x.rect(l, 8, w, 48); x.fill(); x.fillStyle = '#eef3f5'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.scale.set(1.5, 0.375, 1); s.renderOrder = 30; return s;
+  }
+  return { makeRider, textSprite, blobTex, glowTex, matBlob };
+}
+
 function createWorldView(opts) {
   const { canvas, THREE, ride, scene: SC, route, onItem, onGate } = opts;
   const Q = WORLD_QUALITY[opts.quality] || WORLD_QUALITY.mittel;
@@ -673,39 +712,7 @@ function createWorldView(opts) {
   // ===========================================================================
   // Fahrer
   // ===========================================================================
-  function limb2(ax, ay, bx, by, l1, l2) { // Knie nach vorne (−z); Rückgabe: Winkel um x für beide Glieder
-    const dx = bx - ax; const dy = by - ay; const d = Math.min(l1 + l2 - 0.002, Math.max(0.05, Math.hypot(dx, dy))); const a = Math.atan2(dx, -dy); const k = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)); const t1 = a - k; const kx = ax + Math.sin(t1) * l1; const ky = ay - Math.cos(t1) * l1; return { t1, t2: Math.atan2(bx - kx, ky - by), kx, ky };
-  }
-  const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 2, 64, 64, 63); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const matBlob = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, fog: false });
-
-  function makeRider(o) {
-    const P = kit.riderParts(o); const R = kit.RIDER; const root = new THREE.Group(); const lean = new THREE.Group(); root.add(lean); const mk = (g) => { const m = new THREE.Mesh(g, matProp); m.castShadow = Q.shadow > 0; m.receiveShadow = false; return m; };
-    const bike = new THREE.Group(); lean.add(bike); bike.add(mk(P.bike)); const wF = mk(P.wheel); const wR0 = mk(P.wheel); wF.position.set(0, 0.342, -0.6); wR0.position.set(0, 0.342, 0.42); const crank = mk(P.crank); crank.position.set(...R.bb); bike.add(wF, wR0, crank);
-    const body = new THREE.Group(); lean.add(body); const upper = mk(P.upper); upper.position.set(0, 0.99, 0.2); body.add(upper);
-    const legs = [-1, 1].map((s) => { const th = mk(P.thigh); const sh = mk(P.shin); const ft = mk(P.shoe); body.add(th, sh, ft); return { s, th, sh, ft }; });
-    const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.3), matBlob); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.025; blob.renderOrder = 2; root.add(blob); if (Q.shadow) blob.material = matBlob;
-    let label = null; if (o.name) { label = textSprite(o.name); label.position.set(0, 2.25, 0); root.add(label); }
-    const st = { crank: o.phase || 0, wheel: 0, stand: 0, roll: 0 };
-    return {
-      root, label, upper, bike, legs, o,
-      update(dt, v, cad, effort, curve) {
-        st.crank += (cad / 60) * 2 * Math.PI * dt; st.wheel += (v * dt) / 0.342; wF.rotation.x = wR0.rotation.x = -st.wheel; crank.rotation.x = -st.crank;
-        const wantStand = effort > 1.03 && cad > 30 ? 1 : 0; st.stand += (wantStand - st.stand) * Math.min(1, dt * 1.2); const sd = st.stand; const sw = Math.sin(st.crank);
-        const targetRoll = clamp(-curve * 9, -0.3, 0.3); st.roll += (targetRoll - st.roll) * Math.min(1, dt * 3); lean.rotation.z = st.roll; bike.rotation.z = sw * 0.13 * sd; body.position.x = -sw * 0.05 * sd; body.position.y = sd * 0.1 + Math.abs(Math.cos(st.crank)) * 0.03 * sd; body.position.z = -sd * 0.12; upper.rotation.z = -sw * (0.02 + 0.05 * sd); upper.rotation.x = -sd * 0.06 + Math.sin(st.crank * 2) * 0.006; upper.rotation.y = sw * 0.02;
-        for (const l of legs) {
-          const a = st.crank + (l.s > 0 ? 0 : Math.PI); const pz = R.bb[2] - Math.sin(a) * R.crank; const py = R.bb[1] - Math.cos(a) * R.crank + 0.115; const hz = R.hip[2]; const hy = R.hip[1]; const ty = py - body.position.y; const tz = pz + 0.055 - body.position.z; const k = limb2(hz, hy, tz, ty, R.thigh, R.shin); const x = l.s * R.hip[0]; const px = l.s * 0.095 + (sw * 0.13 * sd) * -0.3;
-          l.th.position.set(x, hy, hz); l.th.rotation.x = -k.t1; l.sh.position.set(x, k.ky, k.kx); l.sh.rotation.x = -k.t2; l.ft.position.set(px, ty, tz); l.ft.rotation.x = -0.12 - Math.sin(a - 0.6) * 0.22;
-        }
-      },
-      free() { for (const g of Object.values(P)) g.dispose(); blob.geometry.dispose(); if (label) { label.material.map.dispose(); label.material.dispose(); } },
-    };
-  }
-  function textSprite(text) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '600 34px Barlow, "Segoe UI", sans-serif'; const w = Math.min(244, x.measureText(text).width + 36); x.fillStyle = 'rgba(15,28,38,0.72)'; const l = (256 - w) / 2; x.beginPath(); if (x.roundRect) x.roundRect(l, 8, w, 48, 24); else x.rect(l, 8, w, 48); x.fill(); x.fillStyle = '#eef3f5'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 33);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.scale.set(1.5, 0.375, 1); s.renderOrder = 30; return s;
-  }
+  const { makeRider, textSprite, glowTex } = createWorldRiders(THREE, kit, matProp, Q);
   const player = makeRider({ jersey: '#f2c200', trim: '#e5484d', helmet: '#ffffff', frame: '#e5484d', short: '#16202a', rim: '#e5484d' }); world.add(player.root);
   const mate = makeRider({ jersey: ride.companion.jersey, trim: ride.companion.trim, helmet: ride.companion.trim, frame: ride.companion.jersey, name: ride.companion.name, hair: /^(Giulia|Yuki|Ingrid|Amina|Claire)$/.test(ride.companion.name) ? '#3a2418' : null, phase: 1 }); world.add(mate.root);
   const NPC_COL = [['#3d8bfd', '#ffffff'], ['#2fbf71', '#16202a'], ['#b26cf0', '#ffffff'], ['#ff7a59', '#16202a'], ['#ffffff', '#3d8bfd']];

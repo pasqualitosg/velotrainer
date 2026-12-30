@@ -1,10 +1,10 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 16;
+const APP_VERSION = 17;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js, rides.js,
-// worldroutes.js, worlds.js, worldscenes.js, worldkit.js, worldview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
+// worldroutes.js, worlds.js, worldscenes.js, worldkit.js, worldview.js, geoview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
 
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
@@ -1336,10 +1336,14 @@ if (typeof document !== 'undefined') {
       if (wr !== me) return;
       const canvas = document.createElement('canvas');
       $('wvStage').replaceChildren(canvas);
-      me.view = createWorldView({
-        canvas, THREE, ride: r, scene: worldSceneFor(WORLD_SCENES[id], route), route, quality, onItem: worldItem, onGate: (q) => { if (me.sound) me.sound.event('gate'); void q; },
-        onSound: (k) => { if (me.sound) me.sound.event(k); },
-      });
+      // Vermessene Landschaft (geoview.js); fehlen die Daten, zum Beispiel ohne Internet, zeigt die alte Ansicht die Fahrt
+      let geo = null;
+      if (r.geo) { try { geo = await loadGeoData(r.geo, GEO_DATA_VERSION); } catch (err) { log(`Weltreise: genaue Landschaft nicht geladen (${err.message}), einfache Ansicht.`); toast('Die genaue Landschaft konnte nicht geladen werden. Du siehst die einfache Ansicht.', 6000); } }
+      if (wr !== me) return;
+      const make = { canvas, THREE, ride: r, route, quality, onItem: worldItem, onGate: (q) => { if (me.sound) me.sound.event('gate'); void q; }, onSound: (k) => { if (me.sound) me.sound.event(k); } };
+      const geoQuality = settings.worldQuality === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'sparsam' : quality;   // Handy: weniger Bäume, dafür flüssig
+      me.view = geo ? createGeoView({ ...make, geo, quality: geoQuality }) : createWorldView({ ...make, scene: worldSceneFor(WORLD_SCENES[id], route) });
+      me.geo = Boolean(geo);
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); log('Weltreise: Grafik-Kontext verloren.'); worldFailed(me, new Error('Grafik wurde vom Gerät beendet')); });
       me.view.resize();
       me.view.setCamera(tour ? 'regie' : (settings.worldCam || 'regie'));
@@ -3104,7 +3108,7 @@ if (typeof document !== 'undefined') {
       ride.km += s * 0.009;
     },
     recoverDraft, get lastRecord() { return lastRecord; },
-    get world() { return wr && { id: wr.r.id, tour: wr.tour, tw: wr.tw, dist: wr.dist, v: wr.v, items: wr.items, gold: wr.gold, seen: wr.seen, chap: wr.chap, ready: Boolean(wr.view), stats: wr.view && wr.view.stats, info: wr.view && { ...wr.view.info }, camera: wr.view && wr.view.camera, postcard: Boolean(wr.postcard) }; },
+    get world() { return wr && { id: wr.r.id, tour: wr.tour, tw: wr.tw, dist: wr.dist, v: wr.v, items: wr.items, gold: wr.gold, seen: wr.seen, chap: wr.chap, ready: Boolean(wr.view), geo: Boolean(wr.geo), stats: wr.view && wr.view.stats, info: wr.view && { ...wr.view.info }, camera: wr.view && wr.view.camera, postcard: Boolean(wr.postcard) }; },
     openWorld, openWorldIntro,
   };
 }

@@ -438,16 +438,28 @@ test('Weltreise: Treffer nach Watt und Kadenz', () => {
 });
 test('Echte Strecke: Länge, Höhen und Steigungen wie in den Kartendaten', () => {
   const r = REAL_RIDES[0]; const R = wr.worldRealData(r); const { ride, route } = wr.worldPlan(r, 200, worldSpeed);
-  near(route.length, 7265.3, 0.1);
+  near(route.length, 7218.7, 0.1);
   assert.equal(R.alt.length, R.head.length); assert.equal(R.alt.length, Math.floor(R.len / R.step) + 2);
-  near(wr.realAlt(R, 0), 300, 5); near(wr.realAlt(R, R.len), 605, 0.2);          // Gracciano rund 300 m, Piazza Grande 605 m
+  near(wr.realAlt(R, 0), 300, 5); near(wr.realAlt(R, R.len), 602.1, 0.2);          // Gracciano rund 302 m, Piazza Grande 602 m (amtliche Karte)
   assert.ok(route.ascent > 320 && route.ascent < 350, String(route.ascent));
   assert.ok(Math.max(...route.grade) < 15 && Math.min(...route.grade) > -8);
   near(((wr.realAlt(R, 4780) - wr.realAlt(R, 2780)) / 2000) * 100, 9.1, 0.4);       // Via di Torrita
-  near(route.h[route.T] + ride.alt, 605, 0.2); near(route.up[route.T], route.ascent, 0.01);
+  near(route.h[route.T] + ride.alt, 602.1, 0.2); near(route.up[route.T], route.ascent, 0.01);
   assert.equal(ride.segments.reduce((x, y) => x + y.duration, 0), route.T);
   // angezeigte Steigung passt zur Höhenänderung
   for (let x = 100; x < 7100; x += 250) near(wr.realGrade(R, x), ((wr.realAlt(R, x + 15) - wr.realAlt(R, x - 15)) / 30) * 100, 0.01);
+});
+test('Echte Strecke: vermessene Landschaft passt zur Strasse', () => {
+  const base = path.join(__dirname, APP); const dir = path.join(base, 'geo', REAL_RIDES[0].geo); const data = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8')); const R = wr.worldRealData(REAL_RIDES[0]);
+  for (const [i, j] of data.tiles) assert.ok(fs.existsSync(path.join(dir, `n_${i}_${j}.jpg`)), `${i}/${j}`);
+  for (const n of ['veg.bin', 'woods.bin', 'dem.png', 'far.png', 'm_0_0.jpg', 'm_0_1.jpg', 'm_1_0.jpg', 'm_1_1.jpg']) assert.ok(fs.existsSync(path.join(dir, n)), n);
+  near(data.length, R.len, 0.2);
+  const flat = (q) => new Float32Array(q.w * q.h).fill(300); const { createGeoGround } = require(path.join(base, 'geoview.js')); const G = createGeoGround({ data, dem: flat(data.dem), far: flat(data.far) });
+  for (let s = 0; s < R.len; s += 40) near(G.at(s).h, wr.realAlt(R, s), 0.6);          // gleiche Höhe in Bild und Trainer
+  for (let s = 20; s < R.len - 20; s += 7) { const p = G.at(s); const q = G.nearRoad(p.e, p.n); near(q.s, s, 1.5); assert.ok(Math.abs(q.l) < 0.3); near(Math.hypot(p.te, p.tn), 1, 1e-6); }
+  assert.ok(data.bld.length > 900);
+  let close = 9; for (const b of data.bld) { if (b[0] === 9) continue; for (let k = 0; k < b[4]; k++) { const q = G.nearRoad(b[5][k * 2] / 10, b[5][k * 2 + 1] / 10); if (q && q.d < close) close = q.d; } }
+  assert.ok(close > 1.6, `Haus ${close} m neben der Strassenmitte`);                    // kein Haus steht auf der Fahrbahn
 });
 test('Echte Strecke: mehr Leistung ist schneller, weniger Gewicht auch', () => {
   const r = REAL_RIDES[0]; const time = (ftp, kg) => wr.worldPlan(r, ftp, (p, q, c) => f.speedForPower(p, q, kg, c)).ride.estimate;

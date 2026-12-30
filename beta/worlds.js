@@ -325,9 +325,9 @@ const WORLD_RIDES = [
   },
   // ======================= Echte Strecke =======================
   {
-    id: 'welt-gracciano', real: 'gracciano-montepulciano', country: 'Italien', code: 'IT', name: 'Gracciano – Montepulciano', region: 'Toskana', stamp: 'Gracciano', minutes: 35, level: 2,
-    focus: 'Echte Strasse, echte Steigung: 336 Hm auf 7.3 km',
-    text: 'Die echte Strasse von Gracciano hinauf nach Montepulciano, mit allen Kurven und der echten Steigung. Zuerst flach den Reben entlang, dann knapp zwei Kilometer mit rund 9 %, über den Rücken zur Porta al Prato und durch den Corso bis zur Piazza Grande.',
+    id: 'welt-gracciano', real: 'gracciano-montepulciano', geo: 'montepulciano', country: 'Italien', code: 'IT', name: 'Gracciano – Montepulciano', region: 'Toskana', stamp: 'Gracciano', minutes: 35, level: 2,
+    focus: 'Echte Strasse, echte Häuser, echte Steigung: 332 Hm auf 7.2 km',
+    text: 'Die echte Strasse von Gracciano hinauf nach Montepulciano, mit allen Kurven und der echten Steigung. Häuser, Bäume und Rebzeilen stehen dort, wo sie in Wirklichkeit stehen. Zuerst flach den Reben entlang, dann knapp zwei Kilometer mit rund 9 %, über den Rücken zur Porta al Prato und durch den Corso bis zur Piazza Grande.',
     companion: { name: 'Lorenzo', jersey: '#8c1d3f', trim: '#f3e3c3' },
     item: { kind: 'grapes', one: 'Traube', many: 'Trauben', gold: 'Goldene Traube' }, scale: [0, 2, 4, 5, 9], root: 349,
     // bis km, Anteil FTP (oder [von, bis]), Beschriftung
@@ -335,7 +335,7 @@ const WORLD_RIDES = [
       [0.55, [0.48, 0.62], 'Durch Gracciano'], [1.65, [0.62, 0.72], 'Via di Graccianello'], [2.78, 0.75, 'Den Reben entlang'],
       [3.44, 0.92, 'Via di Torrita, erste Rampe'], [4.06, 0.9, 'Via di Torrita, Mitte'], [4.78, 0.96, 'Via di Torrita, steilstes Stück'],
       [5.9, 0.7, 'Über den Rücken, erholen'], [6.24, 0.92, 'Rampe nach Sant’Agnese'], [6.38, 0.8, 'Zur Porta al Prato'],
-      [7.0, 0.95, 'Über den Corso'], [7.2653, 0.86, 'Schlussstück zur Piazza Grande'],
+      [6.985, 0.95, 'Über den Corso'], [7.2187, 0.86, 'Schlussstück zur Piazza Grande'],
     ],
     stops: [
       [0, 'Gracciano', 'dorf', 'Ciao! Wir starten in Gracciano, auf 300 Metern. Links vorne siehst du Montepulciano.'],
@@ -345,12 +345,12 @@ const WORLD_RIDES = [
       [3.66, 'Oliven und Höfe', 'oliven', 'Die Reben sind durch, jetzt kommen Felder und Olivenbäume. Schau nach rechts ins Tal.'],
       [4.8, 'Viale Calamandrei', 'viale', 'Geschafft, das Steilste liegt hinter uns! Auf dem Rücken erholen wir uns.'],
       [5.86, 'Sant’Agnese', 'vorstadt', 'Noch eine kurze Rampe bis zur Kirche Sant’Agnese.'],
-      [6.362, 'Porta al Prato und Corso', 'gasse', 'Durch das Stadttor! Ab hier Pflaster und immer bergauf.'],
-      [7.215, 'Piazza Grande', 'piazza', 'Piazza Grande, 605 Meter! Bravissimo!'],
+      [6.355, 'Porta al Prato und Corso', 'gasse', 'Durch das Stadttor! Ab hier Pflaster und immer bergauf.'],
+      [7.17, 'Piazza Grande', 'piazza', 'Piazza Grande, 602 Meter! Bravissimo!'],
     ],
     talk: [[1.5, 'Siehst du die Stadt? Dort oben ist unser Ziel.'], [3.2, 'Das ist eine der steilen Stellen. Klein schalten, ruhig bleiben.'], [4.45, 'Jetzt wird es am steilsten. Noch 300 Meter!'],
       [5.4, 'Hier geht es sogar ein Stück bergab. Locker weitertreten.'], [6.53, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [6.85, 'Noch 400 Meter. Gleich sind wir oben!']],
-    photoKm: 5.03, tourKm: [0.15, 1.45, 2.35, 3.25, 4.3, 5.1, 6.12, 6.34, 6.52, 7.2],
+    photoKm: 5.03, tourKm: [0.15, 1.45, 2.35, 3.25, 4.3, 5.1, 6.12, 6.33, 6.52, 7.14],
   },
 ];
 
