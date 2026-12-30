@@ -68,7 +68,7 @@ Handys laden nach einem Update sonst oft die alte `app.js`/`style.css` aus dem C
 - In `beta/app.js` steht dieselbe Nummer als `const APP_VERSION = N;`, in `beta/sw.js` im `CACHE`-Namen und in `FILES`.
 - **Bei jeder Änderung in `beta/` die Nummer an allen Stellen um 1 erhöhen** (immer alle gleich, auch wenn nur eine Datei geändert wurde). Der Root bekommt sie über `tools/release.js`.
 - Die Version wird unten auf der Seite angezeigt und steht im Debug-Log. Passt `?v=` in `index.html` nicht zu `APP_VERSION`, erscheint dort eine Warnung (alte `app.js` im Cache).
-- Aktuelle Version: **14** (Hauptversion im Root), **17** (Beta), **6** (`/v6`).
+- Aktuelle Version: **14** (Hauptversion im Root), **18** (Beta), **6** (`/v6`).
 
 ## Repository / Hosting
 - GitHub: https://github.com/pasqualitosg/velotrainer (öffentlich, Branch `main`)

@@ -4,13 +4,13 @@
 // Fremde Adressen (Google Street View, Karten- und Höhendienste) werden NIE gespeichert.
 // Hauptversion und Beta liegen auf derselben Adresse: jede räumt nur ihren eigenen Speicher auf.
 const PREFIX = 'velotrainer-beta-';
-const CACHE = PREFIX + 'v17';
+const CACHE = PREFIX + 'v18';
 // Unterordner mit eigener App (Beta, alte Version 6) nicht anfassen
 const BASE = new URL('./', self.location.href).pathname;
 const OTHER_APPS = /^(beta|v6)(\/|$)/;
-const FILES = ['./', './index.html', './style.css?v=17', './ftms.js?v=17', './workouts.js?v=17', './game.js?v=17',
-  './climbs.js?v=17', './landscape.js?v=17', './streetview.js?v=17', './rides.js?v=17', './worldroutes.js?v=17', './worlds.js?v=17', './worldscenes.js?v=17', './worldkit.js?v=17', './worldview.js?v=17', './geoview.js?v=17', './worldsound.js?v=17',
-  './vendor/three.min.js', './app.js?v=17', './manifest.webmanifest', './icons/icon-192.png'];
+const FILES = ['./', './index.html', './style.css?v=18', './ftms.js?v=18', './workouts.js?v=18', './game.js?v=18',
+  './climbs.js?v=18', './landscape.js?v=18', './streetview.js?v=18', './rides.js?v=18', './worldroutes.js?v=18', './worlds.js?v=18', './worldscenes.js?v=18', './worldkit.js?v=18', './worldview.js?v=18', './geoview.js?v=18', './worldsound.js?v=18',
+  './vendor/three.min.js', './app.js?v=18', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

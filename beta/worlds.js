@@ -348,7 +348,7 @@ const WORLD_RIDES = [
       [6.355, 'Porta al Prato und Corso', 'gasse', 'Durch das Stadttor! Ab hier Pflaster und immer bergauf.'],
       [7.17, 'Piazza Grande', 'piazza', 'Piazza Grande, 602 Meter! Bravissimo!'],
     ],
-    talk: [[1.5, 'Siehst du die Stadt? Dort oben ist unser Ziel.'], [3.2, 'Das ist eine der steilen Stellen. Klein schalten, ruhig bleiben.'], [4.45, 'Jetzt wird es am steilsten. Noch 300 Meter!'],
+    talk: [[1.5, 'Siehst du die Stadt? Dort oben ist unser Ziel.'], [3.2, 'Das ist eine der steilen Stellen. Klein schalten, ruhig bleiben.'], [4.0, 'Jetzt kommt das steilste Stück, gut 12 %. Halte 200 Meter durch!'], [4.48, 'Noch eine Rampe mit 12 %, dann ist das Gröbste geschafft.'],
       [5.4, 'Hier geht es sogar ein Stück bergab. Locker weitertreten.'], [6.53, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [6.85, 'Noch 400 Meter. Gleich sind wir oben!']],
     photoKm: 5.03, tourKm: [0.15, 1.45, 2.35, 3.25, 4.3, 5.1, 6.12, 6.33, 6.52, 7.14],
   },
