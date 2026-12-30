@@ -16,6 +16,8 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAIN = 'haupt' in sys.argv[1:]
 SHOTS = ROOT / 'tests' / 'screens'
+VERSION = (ROOT / ('' if MAIN else 'beta') / 'app.js').read_text(encoding='utf8').split('const APP_VERSION = ')[1].split(';')[0]
+RIDES = (ROOT / ('' if MAIN else 'beta') / 'worlds.js').read_text(encoding='utf8').count("id: 'welt-")
 SHOTS.mkdir(exist_ok=True)
 # Die 3D-Welten brauchen WebGL; ohne Grafikkarte rechnet Chrome sie in Software (langsam, aber richtig)
 GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -67,7 +69,7 @@ def main():
         page.on('console', lambda m: errors.append(f'console.{m.type}: {m.text} {m.location.get("url", "")}') if m.type == 'error' and 'fonts.g' not in m.text + str(m.location) else None)
         page.goto(url)
         page.wait_for_timeout(800)
-        check('Version 14 angezeigt', page.inner_text('#appVersion') == '14')
+        check(f'Version {VERSION} angezeigt', page.inner_text('#appVersion') == VERSION)
         check('keine Cache-Warnung', page.is_hidden('#versionWarning'))
         check('Fahrzeit und Kilometer schon vor der Fahrt sichtbar', page.is_visible('#rideTime') and page.is_visible('#rideKm') and page.inner_text('#rideTime') == '0:00' and page.is_hidden('#rideEndBtn'))
         page.screenshot(path=str(SHOTS / '01_start.png'), full_page=True)
@@ -367,11 +369,11 @@ def main():
         check('Stempelheft mit Klausen-Stempel', page.locator('.stamp.is-done').count() >= 1)
         page.screenshot(path=str(SHOTS / '23_stempel.png'), full_page=True)
 
-        # Weltreise: neun Fahrten, Rundflug, Fahrt mit Sammelstück, Stempel im Reisepass
+        # Weltreise: alle Fahrten, Rundflug, Fahrt mit Sammelstück, Stempel im Reisepass
         page.evaluate("window.__vt.state.settings.worldQuality = 'sparsam'")
         page.click('.tabbar-btn[data-go="world"]')
         page.wait_for_timeout(500)
-        check('Weltreise: neun Fahrten in der Liste', page.locator('#tab-world .w-card').count() == 9)
+        check(f'Weltreise: {RIDES} Fahrten in der Liste', page.locator('#tab-world .w-card').count() == RIDES)
         check('Weltreise: alle Bilder geladen', page.evaluate('''async () => { const im = [...document.querySelectorAll('#tab-world .w-card img')];
           im.forEach((i) => { i.loading = 'eager'; }); await Promise.all(im.map((i) => i.decode().catch(() => 0))); return im.length >= 9 && im.every((i) => i.naturalWidth > 0); }'''))
         check('Weltreise: kein seitliches Scrollen', page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))

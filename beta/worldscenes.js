@@ -17,6 +17,12 @@ const wR = (kind, every, at, o = {}) => ({ kind, every, at, ...o });
 const wL = (at, kind, d, o = {}) => ({ at, kind, d, ...o });
 
 const SEA = [12, 40, 1e6, 2e6];
+// Häuserzeile: Palazzi lückenlos hintereinander (Name, Farbton), Front zur Strasse
+const PAL_LEN = { palA: 10, palB: 7.4, palC: 9, palD: 8 };
+function wTown(side, at, list) {
+  const total = list.reduce((s, [k]) => s + PAL_LEN[k], 0); let z = 0;
+  return list.map(([kind, tint]) => { const off = z + PAL_LEN[kind] / 2; z += PAL_LEN[kind]; return wR(kind, total, [side * at], { yaw: 'road', flip: 1, off, tint }); });
+}
 
 const WORLD_SCENES = {
   // =========================================================== Toskana
@@ -63,6 +69,86 @@ const WORLD_SCENES = {
     marks: [wL(3.2, 'farmhouse', -46, { s: 1.3 }), wL(8.6, 'farmhouse', 58, { s: 1.2 }), wL(24.7, 'gateTown', 0, { yaw: 'road' }), wL(27.2, 'campanile', -17, { s: 1.15 }), wL(28.4, 'tower', 14, { s: 1.1 }), wL(29.4, 'gateTown', 0, { yaw: 'road' }),
       ...[[13.4, -70, 34, 'balloon'], [14.2, 90, 52, 'balloonB'], [14.9, -130, 70, 'balloonC'], [15.6, 60, 40, 'balloonB'], [16.3, -46, 30, 'balloon'], [17.2, 150, 80, 'balloonC'], [18, -110, 56, 'balloonB'], [18.8, 80, 46, 'balloon']].map(([at, d, y, k]) => wL(at, k, d, { y, bob: 2.2, s: 1.25 }))],
     actors: [{ kind: 'pass', geo: 'vespa', at: 3.8 }, { kind: 'pass', geo: 'vespa', at: 12.2 }, { kind: 'pass', geo: 'vespa', at: 22.4 }, { kind: 'birds', geo: 'swallows', at: 1.5 }, { kind: 'birds', geo: 'swallows', at: 10 }, { kind: 'birds', geo: 'swallows', at: 19 }, { kind: 'birds', geo: 'swallows', at: 27 }],
+  },
+
+  // =========================================================== Montepulciano
+  // Vorbild: Porta al Prato, Corso mit Marzocco-Säule und Torre di Pulcinella, San Biagio, Val d’Orcia, Piazza Grande
+  'welt-montepulciano': {
+    curve: [[40, 780], [15, 340], [3.2, 150]], ex: 1.35, backdrop: [{ r: 3500, h: 380, rough: 0.45, c: '#7c86a8', c2: '#9ba3b8', haze: 0.6, seed: 6 }, { r: 2300, h: 210, rough: 0.3, c: '#7f8f5a', c2: '#b3ab6e', haze: 0.45, seed: 9 }],
+    hero: { kind: 'amiata', az: 17, dist: [3300, 2900], span: [11, 30], h: 500, w: 4300, c: '#66759c', c2: '#7f8db0', snow: 0 },
+    borgo: [{ from: 0, to: 8.75, x: -250, z: [1080, 150], y: -8, yaw: 0.35 }, { from: 17.2, to: 24.9, x: 265, z: [1120, 170], y: -8, yaw: -0.4 }],
+    weather: [{ from: 0, to: 8.4, kind: 'pollen' }, { from: 13, to: 24.6, kind: 'pollen' }, { from: 26.1, to: 27.1, kind: 'confetti' }, { from: 27.9, to: 30, kind: 'firefly', k: 0.7 }],
+    sky: [
+      { at: 0, zen: '#2f7fd2', hor: '#d8ecf8', sun: '#fff2d2', sunI: 3.2, el: 48, az: -58, glow: 0.4, amb: '#c9def5', gnd: '#b5a068', ambI: 1.5, fog: 1050, cloud: 0.42, cl: '#ffffff', cd: '#c4cedb' },
+      { at: 9, zen: '#3580cf', hor: '#e4eef3', sun: '#ffeec6', sunI: 3.2, el: 42, az: -50, glow: 0.45, amb: '#cbdcf0', gnd: '#b99f6e', ambI: 1.6, fog: 1000, cloud: 0.4, cl: '#ffffff', cd: '#c9cbd4' },
+      { at: 15, zen: '#3f80c8', hor: '#f8e6bd', sun: '#ffdf9e', sunI: 3.1, el: 29, az: -46, glow: 0.7, amb: '#c3d4ec', gnd: '#b89a5c', ambI: 1.45, fog: 1000, cloud: 0.36, cl: '#fff6e2', cd: '#d3bfb4' },
+      { at: 21, zen: '#4577ba', hor: '#ffd08c', sun: '#ffc274', sunI: 3.0, el: 17, az: -40, glow: 1.0, amb: '#b4c3e8', gnd: '#b38c55', ambI: 1.35, fog: 900, cloud: 0.4, cl: '#ffe4bb', cd: '#d39a8c' },
+      { at: 25.2, zen: '#40549b', hor: '#ff9f62', sun: '#ff9d50', sunI: 2.5, el: 9, az: -32, glow: 1.2, amb: '#adb0e0', gnd: '#a07658', ambI: 1.4, fog: 820, cloud: 0.42, cl: '#ffc49a', cd: '#a5638a', night: 0.62 },
+      { at: 27.4, zen: '#2c3a7c', hor: '#f5806f', sun: '#ff8455', sunI: 1.9, el: 5, az: 34, glow: 1.3, amb: '#989dd8', gnd: '#80586c', ambI: 1.4, fog: 800, cloud: 0.4, cl: '#ffa394', cd: '#66508c', night: 0.95, star: 0.25 },
+      { at: 30, zen: '#1f2b66', hor: '#d9708c', sun: '#ff7a5a', sunI: 1.3, el: 3, az: 36, glow: 1.2, amb: '#8790d0', gnd: '#6a5072', ambI: 1.4, fog: 860, cloud: 0.32, cl: '#e58aa0', cd: '#433c7a', night: 1, star: 0.7 },
+    ],
+    biomes: {
+      reben: {
+        g: { a: '#7f9a3e', b: '#b9b257', rock: '#a58c60', near: '#c9b07c' },
+        L: { p: [[7, 0], [40, 2], [140, 10], [420, 30]], n: 14, nf: 0.006 }, R: { p: [[7, 0], [40, -2], [150, -12], [420, 6]], n: 16, nf: 0.0058 },
+        rows: [wR('vine', 8, [-9.4, -12.6, -15.8, -19, -22.2, -25.4, -28.6, -31.8, -35, 9.4, 12.6, 15.8, 19, 22.2, 25.4, 28.6, 31.8, 35]), wR('cypress', 64, [-6.6, 6.6], { s: [0.8, 1] })],
+        scatter: [wS('grass', 40, 4.4, 8.6), wS('poppy', 12, 4.6, 8.2), wS('flowersPink', 4, 5, 8), wS('cypress', 2, 44, 260, { s: [0.8, 1.2] }), wS('olive', 3, 42, 200), wS('umbrella', 0.8, 44, 180, { s: [0.9, 1.4] }), wS('podere', 0.22, 70, 190, { gap: 26 }), wS('bush', 3, 40, 160)],
+      },
+      mauer: {
+        g: { a: '#8b9c48', b: '#bfb062', rock: '#b09a6e', near: '#c9b285' },
+        L: { p: [[7, 0], [11.5, 0.6], [16, 2.4], [24, 8.5], [60, 12], [300, 14]], n: 3, nf: 0.008, n0: 40 }, R: { p: [[7, 0], [14, -1.5], [60, -16], [220, -44], [420, -36]], n: 12, nf: 0.006 },
+        rows: [wR('mura', 8, [-14.5], { yaw: 'road' }), wR('muraTorre', 88, [-14.2]), wR('cypress', 30, [6.6], { s: [0.85, 1.1], jit: 2 }), wR('wallStone', 8, [5.5]),
+          wR('palA', 24, [-27], { yaw: 'road', off: 4, tint: '#d6ccbc' }), wR('palB', 24, [-26], { yaw: 'road', off: 14 }), wR('palD', 24, [-28], { yaw: 'road', off: 20 })],
+        scatter: [wS('grass', 34, 4.5, 11), wS('poppy', 9, 4.6, 10, { side: -1 }), wS('olive', 10, 9, 90, { side: 1, s: [0.8, 1.3] }), wS('grassDry', 16, 5, 16, { side: 1 }), wS('cypress', 2.4, 24, 220, { side: 1 }), wS('podere', 0.3, 80, 220, { side: 1, gap: 26 }), wS('bush', 4, 9, 12.5, { side: -1 }), wS('umbrella', 0.6, 20, 120, { side: 1 })],
+      },
+      gasse: {
+        g: { a: '#b7a07a', b: '#cdb78f', rock: '#b8a27c', near: '#c6ae86' }, road: 'cobble',
+        L: { p: [[5, 0], [18, 0], [60, 1], [300, -10]], n: 2, nf: 0.008, n0: 60 }, R: { p: [[5, 0], [18, 0], [60, -1], [300, -14]], n: 2, nf: 0.008, n0: 60 },
+        rows: [...wTown(-1, 9.35, [['palA'], ['palB'], ['palC', '#d4cabb'], ['palD'], ['palB', '#dcc0a6'], ['palA', '#d8c2a6'], ['palC'], ['palD', '#cfd0c0']]), ...wTown(1, 9.35, [['palC'], ['palD', '#d9d2b8'], ['palA'], ['palB'], ['palD'], ['palC', '#dbbfae'], ['palB', '#c8c6c0'], ['palA', '#d2cbb8']]),
+          wR('bandiere', 31, [0], { yaw: 'road', off: 11 }), wR('bucato', 93, [0], { yaw: 'road', off: 27 })],
+        scatter: [wS('vaso', 5, 4.35, 4.75, { s: [0.8, 1.1] }), wS('botte', 2.4, 4.45, 4.7), wS('fanA', 1.6, 3.8, 4.05, { yaw: 'road', yj: 0.5, gap: 1.3 }), wS('fanB', 1.6, 3.8, 4.05, { yaw: 'road', yj: 0.5, gap: 1.3 }), wS('fanC', 1.6, 3.8, 4.05, { yaw: 'road', yj: 0.5, gap: 1.3 })],
+      },
+      biagio: {
+        g: { a: '#6f9a3f', b: '#97b04e', rock: '#a99a6c', near: '#cbb68c' },
+        L: { p: [[7, 0], [60, 0.6], [110, 3], [240, 30], [420, 60]], n: 6, nf: 0.006, n0: 80 }, R: { p: [[7, 0], [40, -3], [150, -20], [420, 10]], n: 18, nf: 0.0055 },
+        rows: [wR('cypress', 11, [7], { s: [0.92, 1.14] }), wR('cypress', 44, [-6.8], { s: [0.9, 1.1] })],
+        scatter: [wS('grass', 46, 4.4, 22), wS('flowers', 14, 4.6, 20), wS('poppy', 8, 4.6, 14), wS('olive', 4, 72, 200, { side: -1 }), wS('olive', 5, 14, 120, { side: 1 }), wS('cypress', 3, 60, 240), wS('umbrella', 1, 66, 200), wS('podere', 0.25, 90, 220, { gap: 26 })],
+      },
+      allee: {
+        g: { a: '#8a9f45', b: '#c2b45a', rock: '#a99a6c', near: '#dccdaa', fields: ['#c9ad4e', '#9aa845', '#dcc267', '#7f9440'] }, road: 'dirt',
+        L: { p: [[7, 0], [60, 1], [200, 10], [420, 34]], n: 18, nf: 0.0055 }, R: { p: [[7, 0], [50, -2], [200, -12], [420, 14]], n: 20, nf: 0.0055 },
+        rows: [wR('cypress', 9, [-6.6, 6.6], { s: [1.0, 1.2] })],
+        scatter: [wS('grassDry', 26, 4.6, 13), wS('lavender', 20, 8.6, 22), wS('grass', 20, 4.4, 12), wS('wheat', 26, 9, 34), wS('hay', 1.4, 18, 80), wS('podere', 0.35, 60, 180, { gap: 26 }), wS('cypress', 1.6, 60, 240)],
+      },
+      crete: {
+        g: { a: '#b9a648', b: '#e0c468', rock: '#c2ab7c', near: '#e6dcc4', fields: ['#dcbf5c', '#a9b04c', '#e6cd78', '#c6a549', '#8fa446'] }, road: 'dirt',
+        L: { p: [[7, 0], [60, -3], [200, 4], [420, 50]], n: 34, nf: 0.0046 }, R: { p: [[7, 0], [70, -6], [220, -10], [420, 34]], n: 36, nf: 0.0043 },
+        rows: [wR('cypress', 78, [-6.8], { s: [1.0, 1.2] })],
+        scatter: [wS('wheat', 110, 4.7, 34), wS('grassDry', 30, 4.4, 14), wS('poppy', 14, 4.6, 16), wS('hay', 2.4, 14, 110), wS('cypress', 1.1, 26, 260, { s: [0.9, 1.3] }), wS('podere', 0.4, 60, 220, { gap: 28 }), wS('oak', 0.5, 24, 160)],
+      },
+      nobile: {
+        g: { a: '#7d983c', b: '#bdb052', rock: '#a58c60', near: '#cbb27e' },
+        L: { p: [[7, 0], [40, 3], [150, 20], [420, 46]], n: 18, nf: 0.0058 }, R: { p: [[7, 0], [40, -3], [150, -14], [420, 12]], n: 18, nf: 0.0056 },
+        rows: [wR('vine', 8, [-9.4, -12.4, -15.4, -18.4, -21.4, -24.4, -27.4, -30.4, -33.4, 9.4, 12.4, 15.4, 18.4, 21.4, 24.4, 27.4, 30.4, 33.4]), wR('wallStone', 8, [-5.6])],
+        scatter: [wS('poppy', 40, 4.6, 8.6), wS('grass', 34, 4.4, 8.6), wS('flowersPink', 12, 6, 8.6), wS('cypress', 2.6, 46, 240, { s: [0.85, 1.2] }), wS('olive', 3, 46, 200), wS('umbrella', 1.1, 46, 180, { s: [0.9, 1.4] }), wS('podere', 0.3, 80, 200, { gap: 26 })],
+      },
+      piazza: {
+        g: { a: '#bfa981', b: '#d3bf97', rock: '#b8a27c', near: '#cbb58d' }, road: 'cobble',
+        L: { p: [[5, 0], [40, 0.2], [80, 0], [300, -20]], n: 1, nf: 0.008, n0: 60 }, R: { p: [[5, 0], [40, 0.2], [80, 0], [300, -20]], n: 1, nf: 0.008, n0: 60 },
+        rows: [...wTown(-1, 27.5, [['palC'], ['palA'], ['palB'], ['palD']]), ...wTown(1, 28.5, [['palA'], ['palC'], ['palD'], ['palB']]), wR('lampione', 15, [-6.4, 6.4], { yaw: 'road' }), wR('bandiere', 18, [0], { yaw: 'road', off: 6 })],
+        scatter: [wS('cafe', 9, 9.5, 14, { side: 1, gap: 3.4 }), wS('cafe', 3, 9.5, 12, { side: -1, gap: 3.4 }), wS('fanA', 12, 4.3, 6, { yaw: 'road', yj: 0.4, gap: 1.0 }), wS('fanB', 12, 4.3, 6, { yaw: 'road', yj: 0.4, gap: 1.0 }), wS('fanC', 12, 4.3, 6, { yaw: 'road', yj: 0.4, gap: 1.0 }), wS('vaso', 5, 7.2, 9)],
+      },
+      belvedere: {
+        g: { a: '#7f8f48', b: '#a89f5a', rock: '#a99468', near: '#c6ae86' }, road: 'cobble',
+        L: { p: [[5, 0], [18, 0], [60, 1], [300, -6]], n: 2, nf: 0.008, n0: 60 }, R: { p: [[7.4, 0], [9.5, -3], [26, -22], [90, -52], [260, -78], [420, -72]], n: 16, nf: 0.0052, n0: 30 },
+        rows: [...wTown(-1, 9.35, [['palC'], ['palD'], ['palA', '#d8c2a6'], ['palB'], ['palC', '#d4cabb'], ['palD', '#cfd0c0']]), wR('railStone', 4, [5.2]), wR('lampione', 17, [4.6], { yaw: 'road' })],
+        scatter: [wS('vaso', 4, 4.35, 4.75, { side: -1 }), wS('fanB', 1.6, 4.2, 4.5, { yaw: 'road', yj: 0.6, gap: 1.3 }), wS('fanC', 1.4, 4.2, 4.5, { yaw: 'road', yj: 0.6, gap: 1.3 }), wS('cypress', 9, 12, 120, { side: 1, s: [0.9, 1.3], slope: 3 }), wS('olive', 9, 24, 160, { side: 1, slope: 3 }), wS('luci', 1.5, 90, 420, { side: 1, gap: 40, slope: 3 }), wS('podere', 0.8, 50, 200, { side: 1, gap: 24, slope: 3 }), wS('umbrella', 1.2, 30, 150, { side: 1, slope: 3 })],
+      },
+    },
+    marks: [wL(2.6, 'cantina', -52, { yaw: 'road' }), wL(8.72, 'portaPrato', 0, { yaw: 'road' }), wL(9.2, 'marzocco', -4.6, { yaw: 'road' }), wL(10.62, 'pulcinella', -8.0, { yaw: 'road' }), wL(11.12, 'gateTown', 0, { yaw: 'road' }), wL(12.35, 'sanBiagio', -44, { yaw: 'road', s: 1.25 }), ...[[14.95, -58], [15.55, 72], [16.05, -70], [16.6, 76], [17.15, -64], [17.6, 78], [18.15, -62], [18.7, 70]].map(([at, d], i) => wL(at, 'podere', d, { hill: 1, s: 1.1 + (i % 3) * 0.12 })), wL(20.6, 'cantina', 54, { yaw: 'road' }), wL(24.78, 'gateTown', 0, { yaw: 'road' }),
+      wL(26.33, 'comunale', -24.5, { yaw: 'road' }), wL(26.42, 'duomo', 32, { yaw: 'road' }), wL(26.5, 'pozzo', -9.6, { yaw: 'road' }), wL(26.52, 'marzocco', 7.4, { yaw: 'road', s: 0.7 }), wL(28.02, 'campanile', -13.5, { yaw: 'road', s: 1.1 })],
+    actors: [{ kind: 'pass', geo: 'vespa', at: 2.1 }, { kind: 'pass', geo: 'ape', at: 6.6 }, { kind: 'botti', at: 9.35 }, { kind: 'bells', at: 10.35 }, { kind: 'bells', at: 26.1 }, { kind: 'pass', geo: 'vespa', at: 13.6 }, { kind: 'pass', geo: 'ape', at: 20.2 }, { kind: 'pass', geo: 'vespa', at: 27.5 },
+      { kind: 'birds', geo: 'swallows', at: 1 }, { kind: 'birds', geo: 'swallows', at: 7.6 }, { kind: 'birds', geo: 'swallows', at: 12 }, { kind: 'birds', geo: 'swallows', at: 17.4 }, { kind: 'birds', geo: 'swallows', at: 23 }, { kind: 'birds', geo: 'swallows', at: 28.6 }],
   },
 
   // =========================================================== Japan

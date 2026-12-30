@@ -62,6 +62,8 @@ function createWorldSound(ride) {
       if (kind === 'chapter') { [0, 2, 4, 5].forEach((n, k) => tone(note(n) / 2, { at: k * 0.12, dur: 4.2, vol: 0.05, attack: 1.0 })); }
       if (kind === 'tick') tone(hz(12), { dur: 0.12, vol: 0.09, verb: 0 });
       if (kind === 'photo') { burst(3200, 0.07, 0.2, 'highpass'); setTimeout(() => burst(2400, 0.09, 0.14, 'highpass'), 90); }
+      if (kind === 'bells') for (let i = 0; i < 7; i++) { const f = i % 2 ? 196 : 247; for (const [m, v, l] of [[1, 0.06, 3.4], [2.0, 0.035, 2.4], [2.76, 0.026, 1.5], [5.4, 0.012, 0.7]]) tone(f * m, { at: i * 0.95, dur: l, vol: v, pan: -0.4 }); }
+      if (kind === 'botti') for (let i = 0; i < 14; i++) setTimeout(() => { if (on) burst(150 + Math.random() * 90, 0.35, 0.09, 'lowpass'); }, 4000 + i * 420);
       if (kind === 'geyser') burst(1100, 4.5, 0.13); if (kind === 'splash') setTimeout(() => burst(700, 2.2, 0.16, 'lowpass'), 7000); if (kind === 'train') { tone(311, { dur: 1.4, vol: 0.05, type: 'sawtooth', attack: 0.1 }); tone(370, { dur: 1.4, vol: 0.04, type: 'sawtooth', attack: 0.1 }); }
       if (kind === 'finish') [0, 2, 4, 5, 7, 9].forEach((n, k) => pluck(note(n), { at: k * 0.12, vol: 0.14 }));
     },

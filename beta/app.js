@@ -1,7 +1,7 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js, rides.js,
 // worlds.js, worldscenes.js, worldkit.js, worldview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
@@ -1095,7 +1095,7 @@ if (typeof document !== 'undefined') {
       if (w.completed) {
         const st = $('sumStamp');
         st.hidden = false;
-        st.innerHTML = `<div class="stamp is-done" style="--stamp:${['', '#3fc1c9', '#f2c200', '#ff7a59'][wrd.level]}"><div><b>${escapeHtml(wrd.country)}</b><span>${new Date().toLocaleDateString('de-CH')}</span><span>Weltreise</span></div></div>`;
+        st.innerHTML = `<div class="stamp is-done" style="--stamp:${['', '#3fc1c9', '#f2c200', '#ff7a59'][wrd.level]}"><div><b>${escapeHtml(wrd.stamp || wrd.country)}</b><span>${new Date().toLocaleDateString('de-CH')}</span><span>Weltreise</span></div></div>`;
       }
     }
     $('sumBadges').innerHTML = res.newBadges.map((b) => badgeHtml(b)).join('');
@@ -1179,7 +1179,7 @@ if (typeof document !== 'undefined') {
         card.dataset.id = r.id;
         card.innerHTML = `
           <div class="w-card-pic"><img src="${worldImg(r.id)}" alt="" loading="lazy">
-            ${rec ? `<div class="w-card-stamp">${escapeHtml(r.country)}<small>${best ? '★'.repeat(best) : 'befahren'}</small></div>` : ''}
+            ${rec ? `<div class="w-card-stamp">${escapeHtml(r.stamp || r.country)}<small>${best ? '★'.repeat(best) : 'befahren'}</small></div>` : ''}
             <div class="w-card-name"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.country)}, ${escapeHtml(r.region)}</span></div>
           </div>
           <div class="w-card-body"><canvas height="44"></canvas>
@@ -1492,7 +1492,7 @@ if (typeof document !== 'undefined') {
     if (gold) me.gold++;
     if (me.sound) me.sound.event('item', { gold });
     const c = $('wvCount'); c.classList.remove('is-hit'); void c.offsetWidth; c.classList.add('is-hit');
-    worldPop(me.streak >= 5 && me.streak % 5 === 0 ? `${me.streak} in Serie!` : gold ? `Goldene ${me.r.item.one}` : me.r.item.one, gold);
+    worldPop(me.streak >= 5 && me.streak % 5 === 0 ? `${me.streak} in Serie!` : gold ? me.r.item.gold || `Goldene ${me.r.item.one}` : me.r.item.one, gold);
     if (me.r.item.kind === 'elephant' && gold) $('wvPop').textContent = me.streak % 5 ? 'Goldener Holzelefant' : $('wvPop').textContent;
     if (me.r.item.kind === 'maple' && gold) $('wvPop').textContent = me.streak % 5 ? 'Goldenes Ahornblatt' : $('wvPop').textContent;
   }
@@ -1500,7 +1500,7 @@ if (typeof document !== 'undefined') {
   function worldPhoto(me) {
     if (wr !== me || !me.view) return;
     try {
-      me.postcard = { id: me.r.id, country: me.r.country, name: me.r.name, date: new Date().toISOString(), img: me.view.snapshot(), km: 0 };
+      me.postcard = { id: me.r.id, country: me.r.stamp || me.r.country, name: me.r.name, date: new Date().toISOString(), img: me.view.snapshot(), km: 0 };
       if (me.sound) me.sound.event('photo');
       const f = $('wvFade'); f.style.background = '#fff'; f.style.transition = 'opacity 0.08s'; f.className = 'wv-fade is-on';
       setTimeout(() => { f.className = 'wv-fade'; setTimeout(() => { f.style.background = ''; f.style.transition = ''; }, 200); }, 90);
@@ -2434,8 +2434,8 @@ if (typeof document !== 'undefined') {
     $('badgeGrid').innerHTML = BADGES.map((b) => badgeHtml(b, !profile.badges[b.id])).join('');
     $('passportGrid').innerHTML = WORLD_RIDES.map((r) => {
       const rec = (profile.world || {})[r.id];
-      if (!rec) return `<div class="stamp"><div><b>${escapeHtml(r.country)}</b><span>noch offen</span></div></div>`;
-      return `<div class="stamp is-done" style="--stamp:${['', '#3fc1c9', '#f2c200', '#ff7a59'][r.level]}"><div><b>${escapeHtml(r.country)}</b><span>${new Date(rec.first).toLocaleDateString('de-CH')}</span><span>${rec.stars ? '★'.repeat(rec.stars) : `${rec.count}× gefahren`}</span></div></div>`;
+      if (!rec) return `<div class="stamp"><div><b>${escapeHtml(r.stamp || r.country)}</b><span>noch offen</span></div></div>`;
+      return `<div class="stamp is-done" style="--stamp:${['', '#3fc1c9', '#f2c200', '#ff7a59'][r.level]}"><div><b>${escapeHtml(r.stamp || r.country)}</b><span>${new Date(rec.first).toLocaleDateString('de-CH')}</span><span>${rec.stars ? '★'.repeat(rec.stars) : `${rec.count}× gefahren`}</span></div></div>`;
     }).join('');
     $('stampGrid').innerHTML = allClimbData().map((c) => stampHtml(c, (profile.climbs || {})[c.id])).join('');
 

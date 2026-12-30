@@ -233,7 +233,7 @@ function createWorldView(opts) {
           transformed.x += aFx.x * (sin(wv) + 0.4 * sin(wv * 2.3)) * uWind; transformed.z += aFx.x * 0.6 * cos(wv * 0.8) * uWind;
           vGl = aFx.y;`);
       sh.fragmentShader = `uniform float uNight; varying float vGl;\n${sh.fragmentShader}`
-        .replace('#include <emissivemap_fragment>', 'float gl = vGl > 1.5 ? vGl : vGl * uNight; totalEmissiveRadiance += vColor.rgb * gl;');
+        .replace('#include <emissivemap_fragment>', 'float gl = vGl > 1.5 ? vGl : abs(vGl) * uNight; totalEmissiveRadiance += vColor.rgb * gl;');
     };
     m.customProgramCacheKey = () => `prop${dyn ? 'D' : 'S'}`;
     return m;
@@ -393,6 +393,7 @@ function createWorldView(opts) {
       kili: (r) => (r < 0.16 ? 0.93 + 0.04 * Math.sin(r * 30) : 0.95 * Math.pow(Math.max(0, 1 - (r - 0.16) / 0.84), 1.35)),
       volcano: (r) => Math.pow(Math.max(0, 1 - r), 1.35) * 1.1 - (r < 0.1 ? (0.1 - r) * 3.2 : 0),
       everest: (r) => Math.pow(Math.max(0, 1 - r), 1.12),
+      amiata: (r) => Math.pow(Math.max(0, 1 - r * r), 2.1),
     }[h.kind];
     const mesh = gridMesh(72, 34, (u, v) => {
       const a = u * Math.PI * 2; const r = Math.pow(v, 1.25); const cx = Math.cos(a); const cz = Math.sin(a);
@@ -414,6 +415,7 @@ function createWorldView(opts) {
     storm: { n: 2400, box: [40, 20, 46], vel: [-9, -3.4, 7], size: 0.085, c: ['#ffffff', '#e6eef8'], spin: 0, sway: 0.5 },
     petals: { n: 520, box: [36, 14, 52], vel: [-1.0, -0.75, 1.2], size: 0.13, c: ['#ffd6e4', '#ffb0cb', '#fff1f6'], spin: 2.2, sway: 1.1 },
     petalsR: { n: 220, box: [36, 14, 52], vel: [-0.8, -0.8, 1.2], size: 0.13, c: ['#ff6b7a', '#ff9fc0', '#d63550'], spin: 2.2, sway: 1.1 },
+    confetti: { n: 460, box: [22, 13, 40], vel: [-0.5, -1.1, 0.9], size: 0.13, c: ['#f2c200', '#e5384a', '#3f7fd6', '#ffffff', '#2fbf71', '#ff8a3d'], spin: 3, sway: 1.2 },
     leaf: { n: 160, box: [30, 14, 46], vel: [-0.6, -0.8, 0.8], size: 0.13, c: ['#a8c95a', '#d3dd7e'], spin: 2.4, sway: 1.2 },
     leaves: { n: 300, box: [36, 15, 52], vel: [-1.3, -1.0, 1.4], size: 0.2, c: ['#e2421f', '#ff8c2e', '#ffcf4a', '#b8281a'], spin: 2.6, sway: 1.4 },
     leavesG: { n: 320, box: [36, 15, 52], vel: [-1.2, -0.95, 1.3], size: 0.16, c: ['#ffd84a', '#ffb62e', '#fff08a'], spin: 2.8, sway: 1.4 },
@@ -558,7 +560,7 @@ function createWorldView(opts) {
       const W = waterAt(s); const wet = W !== null && y0 < W + 0.25; if (Boolean(o.water) !== wet && !(o.water && o.d0 === undefined)) return; if (o.water) y = W;
       if (!o.water && !extra) { const sl = Math.abs(groundY(x + 1.5, s) - groundY(x - 1.5, s)) / 3; if (sl > (o.slope || (o.gap ? 0.6 : 1.0))) return; y -= sl * sc * (/^rock/.test(kind) ? 0.75 : 0.4); }
       let yaw = r() * 6.283; let pitch = 0; if (o.yaw) { yaw = f.yaw + (o.yaw === 'road90' ? Math.PI / 2 : 0) + (r() - 0.5) * (o.yj || 0) * 2; if (o.yaw === 'road' && !extra && x > X(s) && o.gap) yaw += Math.PI; }
-      if (extra) { yaw = o.yaw || extra.long ? f.yaw + (o.yaw === 'road90' ? Math.PI / 2 : 0) : yaw; if (extra.long) { const e = extra.long / 2; const x1 = X(s + e) + extra.l; const x2 = X(s - e) + extra.l; const ya = groundY(x1, s + e); const yb = groundY(x2, s - e); pitch = Math.atan2(ya - yb, extra.long); y = (ya + yb) / 2; } }
+      if (extra) { yaw = o.yaw || extra.long ? f.yaw + (o.yaw === 'road90' ? Math.PI / 2 : 0) : yaw; if (o.flip && extra.l > 0) yaw += Math.PI; if (extra.long) { const e = extra.long / 2; const x1 = X(s + e) + extra.l; const x2 = X(s - e) + extra.l; const ya = groundY(x1, s + e); const yb = groundY(x2, s - e); pitch = Math.atan2(ya - yb, extra.long); y = (ya + yb) / 2; } }
       let c = null; if (/^(cypress|olive|oak|sakura|maple|birch|spruce|larch|jungle|palm|acacia|bush|rhodo|bamboo|grass|umbrella|rock|tea|vine)/.test(kind)) { const b = 0.84 + r() * 0.32; const h = (r() - 0.5) * 0.14; c = [b * (1 + h), b, b * (1 - h)]; } if (o.tint) c = lin(o.tint).map((v) => v * 1.6);
       const d = Math.abs(x - X(s)) / f.n; put(kind, visOf(kind, o.vis), d < (NEAR_D[kind] || 38), { x, y: y + (o.y || 0) * sc, z: -s, yaw, pitch, s: sc, c });
     };
@@ -567,7 +569,7 @@ function createWorldView(opts) {
     const B0 = inBiome(s0 + CH / 2); const set = new Set([inBiome(s0 + 1), B0, inBiome(s0 + CH - 1)]);
     for (const B of set) {
       for (const o of B.rows || []) {
-        const long = o.every <= 8 && /^(vine|tea|rail|wallStone|incaWall|guardRail)/.test(o.kind) ? o.every : 0;
+        const long = o.every <= 8 && /^(vine|tea|rail|wallStone|incaWall|guardRail|mura$)/.test(o.kind) ? o.every : 0;
         for (let k = Math.ceil((s0 - (o.off || 0)) / o.every); k * o.every + (o.off || 0) < s0 + CH; k++) {
           const s1 = k * o.every + (o.off || 0); if (inBiome(s1) !== B) continue;
           for (const l0 of o.at) { const s = s1 + (o.jit ? (r() - 0.5) * 2 * o.jit : 0); const l = l0 + (o.jit ? (r() - 0.5) * o.jit * 0.5 : 0); if (tunnelAt(s, 4) || (Math.abs(l) > 5.6 && gapAt(s) > 0.02) || (gapAt(s) > 0.02 && !/^(guardRail)/.test(o.kind)) || (/^(guardRail|railStone)/.test(o.kind) && bridges.some((b) => b.kind !== 'arch' && s > b.a - 4 && s < b.b + 4))) continue; const n = frame(s).n; const x = X(s) + l * n; if (gapAt(s) > 0.02) { const f = frame(s); put(o.kind, 1e9, true, { x: X(s) + l / f.n, y: H(s) - 0.05, z: -s + (l * f.d) / f.n, yaw: f.yaw, pitch: Math.atan(slopeAt(s)), s: 1 }); } else if (o.abs !== undefined) { const f = frame(s); put(o.kind, 1e9, true, { x, y: waterAt(s) + o.abs - 0.35, z: -s, yaw: f.yaw, s: 1 }); } else place(o.kind, { ...o, water: false, slope: 9 }, s, x, { long, l: l * n }); }
@@ -684,7 +686,7 @@ function createWorldView(opts) {
   // Sammelstücke und Starttore
   // ===========================================================================
   const items = worldItems(ride).map((x) => ({ ...x, s: sAtT(x.t), state: 0, m: null }));
-  const itemGlow = { grapes: '#c47df0', sakura: '#ffc2d8', ember: '#ff9a3a', shell: '#ffd0b8', lantern: '#ffc04a', sun: '#ffe07a', maple: '#ff8a4a', elephant: '#ffb84a', bell: '#ffe08a' }[ride.item.kind] || '#ffffff';
+  const itemGlow = { grapes: '#c47df0', barrel: '#ffb45a', sakura: '#ffc2d8', ember: '#ff9a3a', shell: '#ffd0b8', lantern: '#ffc04a', sun: '#ffe07a', maple: '#ff8a4a', elephant: '#ffb84a', bell: '#ffe08a' }[ride.item.kind] || '#ffffff';
   function spawnItem(it) {
     const g = new THREE.Group(); const m = new THREE.Mesh(kit.item(ride.item.kind), matProp); m.scale.setScalar(1.25); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: itemGlow, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.scale.setScalar(2.1); g.add(gl, m); const f = frame(it.s); g.position.set(X(it.s) + (1.05 * LANE) / f.n, H(it.s) + 1.45, -it.s); world.add(g); it.m = { g, m, gl, k: 0 };
   }
@@ -711,6 +713,14 @@ function createWorldView(opts) {
 
   const ACT = {
     pass(a) { const m = mesh(a.geo); m.rotation.order = 'YXZ'; let s = curS + 320; return { objs: [m], update(dt) { s -= 9.5 * dt; const f = frame(s); m.position.set(X(s) - (1.75 * LANE) / f.n, H(s) + 0.05, -s - (1.75 * LANE * f.d) / f.n); m.rotation.y = f.yaw + Math.PI; m.rotation.x = -Math.atan(slopeAt(s)); return s > curS - 40; } }; },
+    // Bravio delle Botti: Zweierteams rollen Weinfässer bergauf, man überholt sie
+    botti(a, seed) {
+      const r = kit.rng(seed); const teams = ['spinA', 'spinB', 'spinC'].map((k, i) => ({ b: mesh('botteRoll'), p: [mesh(k), mesh(k)], s: curS + 74 + i * 24, lane: (-1.75 + (i % 2) * 0.7) * LANE, roll: 0, w: 0.94 + i * 0.05, ph: r() * 6.28 }));
+      for (const q of teams) for (const m of [q.b, ...q.p]) m.rotation.order = 'YXZ';
+      const put = (m, s, lane, y, pitch) => { const f = frame(s); m.position.set(X(s) + lane / f.n, H(s) + y, -s + (lane * f.d) / f.n); m.rotation.y = f.yaw; m.rotation.x = pitch; };
+      return { objs: teams.flatMap((q) => [q.b, ...q.p]), sound: 'botti', update(dt, t, tw) { const v = Math.max(3, seriesAt(route.v, tw) * VS * 0.6); for (const q of teams) { q.s += v * q.w * dt; q.roll += (v * q.w * dt) / 0.45; const l = q.lane + Math.sin(t * 0.8 + q.ph) * 0.16; put(q.b, q.s, l, 0.47, -q.roll); const up = Math.atan(slopeAt(q.s)); put(q.p[0], q.s - 0.98, l - 0.28, 0.04, up); put(q.p[1], q.s - 1.06, l + 0.3, 0.04, up); } return teams.some((q) => q.s > curS - 45) && teams[0].s < curS + 320; } };
+    },
+    bells() { return { objs: [], sound: 'bells', update: () => false }; },
     birds(a, seed) { const r = kit.rng(seed); const m = mesh(a.geo); m.castShadow = false; m.scale.setScalar(1.3); const side = r() < 0.5 ? -1 : 1; let q = 0; const s0 = curS + 200; const big = /cranes|flamingosFly|geese/.test(a.geo); const y0 = H(s0) + (big ? 24 : 15) + r() * 8; const sp = big ? 7 : 11; return { objs: [m], update(dt, t) { q += dt; const s = s0 - 26 * q * 0.35; const x = X(s) + side * (90 - q * sp); m.position.set(x, y0 + Math.sin(q * 0.7) * 1.6, -s); m.rotation.y = side > 0 ? 1.25 : -1.25; if (!big) { m.position.x += Math.sin(q * 1.3) * 9; m.rotation.z = Math.sin(q * 1.3) * 0.35; } void t; return q < 34; } }; },
     condor(a) { const m = mesh('condor'); m.scale.setScalar(1.8); let q = 0; const s0 = sAtMin(a.at) + 90; return { objs: [m], update(dt) { q += dt * 0.32; const R = 30; const x = X(s0) + a.d + Math.cos(q) * R; const s = Math.max(s0, curS + 40) + Math.sin(q) * R; m.position.set(x, H(s0) + a.y + Math.sin(q * 0.6) * 4, -s); m.rotation.set(0, -q + (0), 0, 'YXZ'); m.rotation.y = Math.PI - q; m.rotation.z = -0.38; return q < 14; } }; },
     train(a) {
@@ -741,11 +751,13 @@ function createWorldView(opts) {
     fire(a, seed) { const s = sAtMin(a.at); const f = frame(s); const x = X(s) + a.d * f.n; const y = groundY(x, s); const e = emitter({ n: 90, life: 1.2, up: 2.3, spread: 0.12, base: 0.36, grav: -0.8, s0: 0.95, s1: 0.18, c0: '#ffd25a', c1: '#ff3a0a', add: true, alpha: 0.7, seed }); const sm = emitter({ n: 24, life: 6, up: 1.7, spread: 0.2, base: 0.2, grav: -0.1, drift: [-0.3, 0, 0.1], s0: 0.8, s1: 4, c0: '#8a8088', c1: '#5a5668', alpha: 0.12, seed: seed + 1 }); const g = new kit.Geo(); for (let i = 0; i < 6; i++) { const b = i * 1.05; g.beam([Math.cos(b) * 0.7, 0.08, Math.sin(b) * 0.7], [Math.cos(b + 2.6) * 0.2, 0.5, Math.sin(b + 2.6) * 0.2], 0.09, 0.07, 5, '#5a3a24'); g.ball(Math.cos(b) * 0.95, 0.1, Math.sin(b) * 0.95, 0.2, 0.15, 0.2, '#6b6660', { k: 0 }); } const q = g.build(); const m = new THREE.Mesh(q, matProp); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ff8a2a', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.scale.setScalar(7); gl.position.set(x, y + 0.9, -s); for (const o of [e, sm, m]) o.position.set(x, y, -s); return { objs: [m, gl, sm, e], free: () => { q.dispose(); gl.material.dispose(); }, update(dt, t) { gl.material.opacity = (0.4 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23)) * (0.4 + U.uNight.value * 0.6); return true; } }; },
     smoke(a, seed) { const s = sAtMin(a.at); const x = X(s) + a.d * frame(s).n; const e = emitter({ n: 34, life: 9, up: 1.6, spread: 0.1, base: 0.25, grav: -0.12, drift: [-0.35, 0, 0.15], s0: 0.7, s1: 5, c0: '#d9d5dc', c1: '#b4b0c0', alpha: 0.22, lit: 0.7, seed }); e.position.set(x, groundY(x, s) + a.y, -s); return { objs: [e], update: () => true }; },
   };
-  const TIMED = { pass: 1, birds: 1, train: 1, race: 1 };
+  const TIMED = { pass: 1, birds: 1, train: 1, race: 1, botti: 1, bells: 1 };
   const actors = (SC.actors || []).map((a, i) => ({ a, seed: seedN + i * 31, s: sAtMin(a.at), t0: a.at * MIN - (a.kind === 'race' ? 9 : 0), live: null, done: false }));
   const marks = (SC.marks || []).map((a, i) => ({ a, i, s: sAtMin(a.at), m: null }));
   function spawnMark(q) {
-    const a = q.a; const f = frame(q.s); const x = X(q.s) + a.d * f.n; const m = mesh(a.kind); m.scale.setScalar(a.s || 1); const W = waterAt(q.s); let y = groundY(x, q.s); if (a.water && W !== null) y = W; if (a.abs !== undefined) y = (W || 0) + a.abs - 0.35; if (a.d && !a.water && !a.y && a.abs === undefined) { const e = 3 * (a.s || 1); y = Math.min(y, groundY(x + e, q.s), groundY(x - e, q.s), groundY(x, q.s + e), groundY(x, q.s - e)); } if (a.kind === 'lighthouse' && W !== null) y = Math.max(y, W + 1); if (a.y && a.abs === undefined) y = Math.max(y, H(q.s)) + a.y; m.position.set(x, y, -q.s); m.rotation.y = a.yaw === 'road' ? f.yaw + (a.d > 0 && a.kind !== 'torii' ? Math.PI : 0) : (q.i * 1.7) % 6.28; if (a.y && a.abs === undefined) m.castShadow = false; world.add(m); q.m = { m, y };
+    const a = q.a; let dd = a.d;
+    if (a.hill) { let top = -1e9; const s0 = q.s; for (let i = -4; i <= 4; i++) for (let k = 0; k < 6; k++) { const s = s0 + i * 11; const d = a.d * (0.75 + k * 0.12); const y = groundY(X(s) + d * frame(s).n, s) - H(s); if (y > top) { top = y; q.s = s; dd = d; } } }   // auf die nächste Kuppe setzen
+    const f = frame(q.s); const x = X(q.s) + dd * f.n; const m = mesh(a.kind); m.scale.setScalar(a.s || 1); const W = waterAt(q.s); let y = groundY(x, q.s); if (a.water && W !== null) y = W; if (a.abs !== undefined) y = (W || 0) + a.abs - 0.35; if (a.d && !a.water && !a.y && a.abs === undefined) { const e = 3 * (a.s || 1); y = Math.min(y, groundY(x + e, q.s), groundY(x - e, q.s), groundY(x, q.s + e), groundY(x, q.s - e)); } if (a.kind === 'lighthouse' && W !== null) y = Math.max(y, W + 1); if (a.y && a.abs === undefined) y = Math.max(y, H(q.s)) + a.y; m.position.set(x, y, -q.s); m.rotation.y = a.yaw === 'road' ? f.yaw + (a.d > 0 && a.kind !== 'torii' ? Math.PI : 0) : (q.i * 1.7) % 6.28; if (a.y && a.abs === undefined) m.castShadow = false; world.add(m); q.m = { m, y };
   }
 
   // ===========================================================================
@@ -786,7 +798,7 @@ function createWorldView(opts) {
   };
   function regie(dt, st) {
     shotCool -= dt; if (shot) { shotT += dt; if (shotT > shot.d) { shot = null; shotCool = 26 + ((seedN * shotT) % 1) * 12; camBlend = 1; } }
-    if (!shot && shotCool <= 0 && !tunnelAt(curS, 40) && gapAt(curS) < 0.05 && !st.paused) { const l = st.rel > 0.95 ? ['nah', 'seite', 'nah'] : ['kran', 'seite', 'drohne', 'vorne', 'seite', 'kran']; const k = l[regieN++ % l.length]; shot = { k, d: k === 'nah' ? 12 : k === 'drohne' ? 11 : 8 }; shotT = 0; camBlend = k === 'kran' || k === 'seite' || k === 'vorne' ? 1 : 0; }
+    if (!shot && shotCool <= 0 && !marks.some((q) => q.a.d === 0 && q.s > curS - 25 && q.s < curS + 120) && !tunnelAt(curS, 40) && gapAt(curS) < 0.05 && !st.paused) { const l = st.rel > 0.95 ? ['nah', 'seite', 'nah'] : ['kran', 'seite', 'drohne', 'vorne', 'seite', 'kran']; const k = l[regieN++ % l.length]; shot = { k, d: k === 'nah' ? 12 : k === 'drohne' ? 11 : 8 }; shotT = 0; camBlend = k === 'kran' || k === 'seite' || k === 'vorne' ? 1 : 0; }
   }
   let regieN = 0;
   function updateCamera(dt, st) {
@@ -857,12 +869,17 @@ function createWorldView(opts) {
     // Wasserfarbe folgt dem Kapitel
     const m = mixAt(curS + 60); const wa = m[0].waterC || (SC.sea ? ['#123f5c', '#3f8fa0'] : ['#1f5a70', '#74b0a8']); const wb = m[1].waterC || wa; const w1 = mixC(srgb(wa[0]), srgb(wb[0]), m[2]); const w2 = mixC(srgb(wa[1]), srgb(wb[1]), m[2]); U.uWDeep.value.set(...w1); U.uWShal.value.set(...w2);
     if (hero) { const sp = hero.span || [0, ride.minutes]; const k = clamp((min - sp[0]) / (sp[1] - sp[0]), 0, 1); const d = lerp(hero.dist[0], hero.dist[1], k); const az = (hero.az * Math.PI) / 180; hero.mesh.position.set(Math.sin(az) * d, 0, -Math.cos(az) * d); hero.mesh.visible = !(hero.hide && min > hero.hide) && !(hero.span && min < sp[0] - 0.6); }
+    // Ferne Stadt auf dem Hügel: rückt über die angegebene Zeit näher
+    if (SC.borgo) {
+      const b = SC.borgo.find((q) => min >= q.from && min < q.to); if (b && !borgo) { borgo = mesh('borgo'); borgo.castShadow = borgo.receiveShadow = false; farGroup.add(borgo); }
+      if (borgo) { borgo.visible = Boolean(b); if (b) { borgo.position.set(b.x, b.y || 0, -lerp(b.z[0], b.z[1], (min - b.from) / (b.to - b.from))); borgo.rotation.y = b.yaw || 0; } }
+    }
     const wind = 1 + noise(time * 0.12, 5) * 0.7; const stormK = weathers.some((w) => w.kind === 'storm' && w.pts.visible) ? 1.7 : 1; U.uWind.value = wind * stormK;
     for (const w of weathers) { const e = Math.min(smooth(w.from - 0.35, w.from + 0.35, min), 1 - smooth(w.to - 0.35, w.to + 0.35, min)) * (w.k || 1) * (1 - tunnelK); w.pts.visible = e > 0.01; if (!w.pts.visible) continue; const b = w.d.box; const u = w.pts.material.uniforms; const cp = camera.position; for (let i = 0; i < 3; i++) w.off[i] = (w.off[i] + w.d.vel[i] * dt * (i === 1 ? 1 : wind)) % b[i]; const md = (x, y) => ((x % y) + y) % y; u.uOff.value.set(md(w.off[0] - cp.x, b[0]), md(w.off[1] - cp.y, b[1]), md(w.off[2] - cp.z, b[2])); u.uAmt.value = e; u.uLit.value = w.d.add ? 1 : clamp(0.35 + cur.sunI * 0.16 + cur.ambI * 0.18, 0, 1); }
     adapt(dt); stats.scale = scale;
     renderer.render(world, camera);
   }
-  let mateS = 2.4;
+  let mateS = 2.4; let borgo = null;
 
   // Was hört man hier? (für worldsound.js)
   function ambience() {
@@ -876,6 +893,7 @@ function createWorldView(opts) {
     g.add(mesh('rock')); for (const add of [true, false]) { const e = emitter({ n: 4, life: 1, up: 1, spread: 1, s0: 1, s1: 1, c0: '#ffffff', add }); g.add(e); free.push(e.userData.free); }
     const p = new THREE.PlaneGeometry(1, 1); free.push(() => p.dispose()); g.add(new THREE.Mesh(p, matFall), new THREE.Mesh(p, matIce), new THREE.Mesh(p, matWater));
     const b = new THREE.MeshBasicMaterial({ map: glowTex, side: THREE.DoubleSide, toneMapped: false }); const s = new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, fog: false }); const q = new THREE.PointsMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, fog: false }); g.add(new THREE.Mesh(p, b), new THREE.Sprite(s), new THREE.Points(p, q)); free.push(() => { b.dispose(); s.dispose(); q.dispose(); });
+    for (const a of SC.marks || []) kit.geometry(a.kind, 0);   // Wahrzeichen vorab bauen, sonst stockt es beim ersten Anblick
     for (const w of weathers) w.pts.visible = true; world.add(g); try { renderer.compile(world, camera); } catch (err) { /* dann eben beim ersten Auftritt */ } world.remove(g); for (const w of weathers) w.pts.visible = false; for (const f of free) f();
   }
 

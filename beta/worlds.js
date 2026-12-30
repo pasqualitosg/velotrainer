@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// worlds.js – «Weltreise»: neun geführte Fahrten in neun Ländern (3 × 30, 45, 60 Min.).
+// worlds.js – «Weltreise»: zehn geführte Fahrten in neun Ländern (4 × 30, 3 × 45, 3 × 60 Min.).
 // Hier stehen Training, Geschichte und Streckenrechnung. Die Landschaften dazu
 // sind in worldscenes.js, gezeichnet wird in worldview.js.
 // Reine Funktionen und Daten, unter Node per require() testbar.
@@ -83,6 +83,41 @@ const WORLD_RIDES = [
     ],
     says: [[8, 'Noch eine Minute unter den Blüten.'], [14, 'Letztes Stück im Tor-Tunnel.'], [24.6, 'Er zieht vorbei! Bleib dran!']],
     photo: 7, alt: 830, tour: [1.2, 7, 12.4, 15.6, 19, 23.9, 27.4],
+  },
+  {
+    id: 'welt-montepulciano', country: 'Italien', code: 'IT', name: 'Montepulciano', region: 'Toskana', stamp: 'Montepulciano', minutes: 30, level: 2,
+    focus: 'Hügeltempo: 4, 2, 4 und 4 Minuten, dann die Schlussrampe',
+    text: 'Durch die Reben hinauf zum Stadttor und über den gepflasterten Corso. Dann San Biagio, die weissen Strassen im Val d’Orcia und am Abend die Schlussrampe zur Piazza Grande.',
+    companion: { name: 'Lorenzo', jersey: '#8c1d3f', trim: '#f3e3c3' },
+    item: { kind: 'barrel', one: 'Weinfass', many: 'Weinfässer', gold: 'Goldenes Weinfass' },
+    scale: [0, 2, 4, 5, 9], root: 349,
+    segments: [
+      wSeg(5, [0.45, 0.74], 0.6, 'Einrollen durch die Reben', 88),
+      wSeg(4, 0.85, 3.2, 'Anstieg zum Stadttor', 84),
+      wSeg(2, 0.90, 4.2, 'Über den Corso', 80),
+      wSeg(2, 0.55, -3.0, 'Hinunter nach San Biagio', 90),
+      wSeg(4, 0.86, 1.6, 'Zypressen und weisse Strassen', 88),
+      wSeg(2, 0.55, -2.4, 'Bergab durch den Weizen', 92),
+      wSeg(4, 0.88, 3.0, 'Durch die Reben des Vino Nobile', 84),
+      wSeg(1.5, 0.55, -0.6, 'Kurz durchatmen', 90),
+      wSeg(2, 0.96, 5.4, 'Schlussrampe zur Piazza Grande', 78),
+      wSeg(3.5, [0.6, 0.42], -0.4, 'Ausrollen durch die Laternengassen', 85),
+    ],
+    chapters: [
+      { at: 0, name: 'Reben unter der Stadt', biome: 'reben', say: 'Ciao! Ich bin Lorenzo. Siehst du die Stadt da oben? Dort wollen wir hin.' },
+      { at: 5.6, name: 'Unter der Stadtmauer', biome: 'mauer', say: 'Montepulciano liegt auf rund 600 Metern, auf einem Rücken aus Kalkstein.' },
+      { at: 8.7, name: 'Porta al Prato und Corso', biome: 'gasse', say: 'Durch die Porta al Prato und dann immer bergauf. Der Corso ist rund anderthalb Kilometer lang.' },
+      { at: 11.2, name: 'San Biagio', biome: 'biagio', say: 'Die Kirche San Biagio, gebaut ab 1518 aus Travertin. In der Sonne leuchtet sie golden.' },
+      { at: 13.0, name: 'Zypressenallee', biome: 'allee', say: 'Hier riecht es nach Harz und Sommer.' },
+      { at: 14.5, name: 'Val d’Orcia', biome: 'crete', say: 'Strade bianche, die weissen Strassen. Hier staubt es ein bisschen.' },
+      { at: 19.0, name: 'Weinberge des Vino Nobile', biome: 'nobile', say: 'Hier wächst der Vino Nobile. Trinken dürfen wir ihn erst im Ziel.' },
+      { at: 24.8, name: 'Gassen im Abendlicht', biome: 'gasse', say: 'Zurück in der Stadt. Die Lampen gehen an, jetzt kommt die Rampe!' },
+      { at: 26.12, name: 'Piazza Grande', biome: 'piazza', say: 'Piazza Grande! Links das Rathaus, rechts der Dom. Bravissimo!' },
+      { at: 26.8, name: 'Laternengassen', biome: 'gasse', say: 'Ab hier rollen wir nur noch. Buonasera, Signora!' },
+      { at: 28.3, name: 'Aussichtsterrasse', biome: 'belvedere', say: 'Unten im Tal gehen die Lichter an. Salute!' },
+    ],
+    says: [[7.4, 'Schau nach links, die Mauer. Gleich sind wir beim Tor.'], [9.6, 'Die Fässer! Beim Bravìo rollen Zweierteams 80 Kilo den Corso hinauf. Die überholen wir.'], [10.5, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [16.2, 'Dort hinten steht der Monte Amiata.'], [21.6, 'Halbzeit im Block. Die Stadt kommt wieder näher.'], [25.6, 'Noch eine Minute. Hörst du die Leute?']],
+    photo: 12.25, alt: 522, tour: [1.2, 7.2, 9.9, 12.0, 13.6, 16.4, 21.2, 26.2, 29],
   },
   {
     id: 'welt-island', country: 'Island', code: 'IS', name: 'Feuer und Eis', region: 'Süden und Hochland', minutes: 30, level: 3,

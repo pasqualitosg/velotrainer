@@ -117,6 +117,10 @@ function newProfile() {
 // ride: { seconds, kJ, km, maxPower, steepSeconds, cadence95Seconds, startHour,
 //         workout?: { completed, stars, rampTest } }
 
+// Zwei Etappen in Italien zählen als ein Land
+const SAME_COUNTRY = { 'welt-montepulciano': 'welt-toskana' };
+function worldCountries(p) { return new Set(Object.keys(p.world || {}).map((id) => SAME_COUNTRY[id] || id)).size; }
+
 const BADGES = [
   { id: 'erste-fahrt', name: 'Erste Kurbelumdrehung', text: 'Erste Fahrt mit der App', symbol: '1',
     check: (r) => r.seconds >= 60 },
@@ -155,9 +159,9 @@ const BADGES = [
   { id: 'erste-reise', name: 'Grenzübertritt', text: 'Die erste Etappe der Weltreise geschafft', symbol: '✈',
     check: (r) => Boolean(r.workout && r.workout.world && r.workout.completed) },
   { id: 'drei-laender', name: 'Drei Stempel', text: 'Drei Länder im Reisepass', symbol: '3L',
-    check: (r, p) => Object.keys(p.world || {}).length >= 3 },
+    check: (r, p) => worldCountries(p) >= 3 },
   { id: 'weltreise', name: 'Einmal um die Welt', text: 'Alle neun Länder der Weltreise befahren', symbol: '9L',
-    check: (r, p) => Object.keys(p.world || {}).length >= 9 },
+    check: (r, p) => worldCountries(p) >= 9 },
   { id: 'sammler', name: 'Sammelfieber', text: '90 % der Sammelstücke einer Etappe geholt', symbol: '◆',
     check: (r) => { const w = r.workout && r.workout.completed && r.workout.world; return Boolean(w && w.itemsTotal && w.items >= w.itemsTotal * 0.9); } },
   { id: 'taktgefuehl', name: 'Taktgefühl', text: '20 goldene Sammelstücke in einer Etappe', symbol: '♪',
@@ -174,7 +178,7 @@ const BADGES = [
     check: (r, p) => levelInfo(p.totalHm).level > PASSES.findIndex((x) => x.name === 'Furkapass') + 1 },
 ];
 
-// Reisepass der Weltreise: ein Eintrag je Land, mit bestem Ergebnis
+// Reisepass der Weltreise: ein Eintrag je Etappe, mit bestem Ergebnis
 function stampPassport(store, id, result, now = new Date()) {
   const prev = (store || {})[id];
   return {
@@ -263,6 +267,6 @@ function evaluateRide(profile, ride, opts = {}) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PASSES, BADGES, hmFromWork, levelInfo, isoWeekKey, previousWeekKey, weekStreak,
-    newProfile, evaluateRide, stampPassport, STAR_BONUS,
+    newProfile, evaluateRide, worldCountries, stampPassport, STAR_BONUS,
   };
 }

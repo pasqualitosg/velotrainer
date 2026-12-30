@@ -356,15 +356,15 @@ test('Verdichten für Diagramme', () => {
 
 // --- Weltreise ------------------------------------------------------------------
 const worldSpeed = (watt, grade) => f.speedForPower(watt, grade, 90);
-test('Weltreise: je drei Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', () => {
-  assert.equal(wr.WORLD_RIDES.length, 9);
+test('Weltreise: zehn Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', () => {
+  assert.equal(wr.WORLD_RIDES.length, 10);
   for (const m of [30, 45, 60]) {
     const set = wr.WORLD_RIDES.filter((r) => r.minutes === m);
-    assert.deepEqual(set.map((r) => r.level).sort(), [1, 2, 3]);
+    assert.deepEqual([...new Set(set.map((r) => r.level))].sort(), [1, 2, 3]);
     for (const r of set) assert.equal(r.segments.reduce((x, y) => x + y.duration, 0), m * 60, r.id);
     // «schwer» belastet mehr als «mittel», «mittel» mehr als «leicht»
-    const load = set.sort((a, b) => a.level - b.level).map((r) => w.estimateLoad(r).tss);
-    assert.ok(load[0] < load[1] && load[1] < load[2], `${m}: ${load}`);
+    const load = (lv) => set.filter((r) => r.level === lv).map((r) => w.estimateLoad(r).tss);
+    assert.ok(Math.max(...load(1)) < Math.min(...load(2)) && Math.max(...load(2)) < Math.min(...load(3)), `${m}: ${load(1)} / ${load(2)} / ${load(3)}`);
   }
   assert.equal(new Set(wr.WORLD_RIDES.map((r) => r.country)).size, 9);
 });
@@ -390,6 +390,25 @@ test('Weltreise: Stationen, Szenen, Bilder und Symbole vollständig', () => {
     assert.ok(fs.existsSync(path.join(dir, `${r.id}.jpg`)), `Bild ${r.id}`);
     assert.ok(fs.existsSync(path.join(dir, `item-${r.item.kind}.png`)), `Symbol ${r.item.kind}`);
   }
+});
+test('Weltreise: alle Objekte der Landschaften lassen sich bauen', async () => {
+  const THREE = await import(`${APP}/vendor/three.min.js`);
+  const kit = require(`${APP}/worldkit.js`).createWorldKit(THREE);
+  const used = new Set();
+  for (const sc of Object.values(WORLD_SCENES)) {
+    for (const b of Object.values(sc.biomes)) for (const o of [...(b.rows || []), ...(b.scatter || [])]) used.add(o.kind);
+    for (const o of sc.marks || []) used.add(o.kind);
+    for (const o of sc.actors || []) { if (o.geo) used.add(o.geo); for (const c of o.cars || []) used.add(c); if (o.kind === 'botti') for (const k of ['botteRoll', 'spinA', 'spinB', 'spinC']) used.add(k); }
+    if (sc.borgo) used.add('borgo');
+  }
+  for (const k of used) for (const lvl of [0, 1]) { const g = kit.geometry(k, lvl); assert.ok(g.attributes.position.count > 0, k); assert.ok(g.attributes.position.array.every(Number.isFinite), `${k}: ungültige Zahl`); }
+  for (const r of wr.WORLD_RIDES) assert.ok(kit.items.includes(r.item.kind), r.item.kind);
+});
+test('Weltreise: zwei Etappen in Italien zählen als ein Land', () => {
+  const nine = Object.fromEntries(wr.WORLD_RIDES.filter((r) => r.id !== 'welt-nepal').map((r) => [r.id, { count: 1 }]));
+  assert.equal(g.worldCountries({ world: nine }), 8);
+  assert.equal(g.worldCountries({ world: { ...nine, 'welt-nepal': { count: 1 } } }), 9);
+  assert.equal(g.worldCountries({}), 0);
 });
 test('Weltreise: Strecke läuft vorwärts und lässt sich umkehren', () => {
   for (const r of wr.WORLD_RIDES) {
