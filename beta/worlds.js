@@ -1,6 +1,7 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// worlds.js – «Weltreise»: zehn geführte Fahrten in neun Ländern (4 × 30, 3 × 45, 3 × 60 Min.).
+// worlds.js – «Weltreise»: elf geführte Fahrten in neun Ländern (4 × 30, 3 × 45, 3 × 60 Min.
+// und eine echte Strecke: Gracciano – Montepulciano).
 // Hier stehen Training, Geschichte und Streckenrechnung. Die Landschaften dazu
 // sind in worldscenes.js, gezeichnet wird in worldview.js.
 // Reine Funktionen und Daten, unter Node per require() testbar.
@@ -8,6 +9,8 @@
 // Abschnitt = Workout-Segment (siehe workouts.js) mit zusätzlich:
 //   grade    sichtbare Steigung in % (der Trainer bleibt im ERG-Modus)
 //   cadence  empfohlene Kadenz
+// Echte Strecken (real = Name in worldroutes.js) sind nach Kilometern beschrieben: sections, stops,
+// talk, photoKm, tourKm. Daraus rechnet worldPlan() Abschnitte und Minuten für die eigene FTP.
 // photo = Minute für die Postkarte, tour = Stationen im Rundflug, alt = Höhe am Start (m ü. M.)
 // ---------------------------------------------------------------------------
 
@@ -320,6 +323,35 @@ const WORLD_RIDES = [
     says: [[14, 'Halbzeit im ersten Block. Du atmest gut.'], [26, 'Gleichmässig. Der Berg hat Zeit, wir auch.'], [38.2, 'Vier Minuten noch. Ein Tritt nach dem anderen.'], [51.1, 'Eine Minute. Für die Fahnen da oben!']],
     photo: 54, alt: 3400, tour: [3, 13, 18.8, 25.6, 32, 38, 49, 51.7, 54],
   },
+  // ======================= Echte Strecke =======================
+  {
+    id: 'welt-gracciano', real: 'gracciano-montepulciano', country: 'Italien', code: 'IT', name: 'Gracciano – Montepulciano', region: 'Toskana', stamp: 'Gracciano', minutes: 35, level: 2,
+    focus: 'Echte Strasse, echte Steigung: 336 Hm auf 7.3 km',
+    text: 'Die echte Strasse von Gracciano hinauf nach Montepulciano, mit allen Kurven und der echten Steigung. Zuerst flach den Reben entlang, dann knapp zwei Kilometer mit rund 9 %, über den Rücken zur Porta al Prato und durch den Corso bis zur Piazza Grande.',
+    companion: { name: 'Lorenzo', jersey: '#8c1d3f', trim: '#f3e3c3' },
+    item: { kind: 'grapes', one: 'Traube', many: 'Trauben', gold: 'Goldene Traube' }, scale: [0, 2, 4, 5, 9], root: 349,
+    // bis km, Anteil FTP (oder [von, bis]), Beschriftung
+    sections: [
+      [0.55, [0.48, 0.62], 'Durch Gracciano'], [1.65, [0.62, 0.72], 'Via di Graccianello'], [2.78, 0.75, 'Den Reben entlang'],
+      [3.44, 0.92, 'Via di Torrita, erste Rampe'], [4.06, 0.9, 'Via di Torrita, Mitte'], [4.78, 0.96, 'Via di Torrita, steilstes Stück'],
+      [5.9, 0.7, 'Über den Rücken, erholen'], [6.24, 0.92, 'Rampe nach Sant’Agnese'], [6.38, 0.8, 'Zur Porta al Prato'],
+      [7.0, 0.95, 'Über den Corso'], [7.2653, 0.86, 'Schlussstück zur Piazza Grande'],
+    ],
+    stops: [
+      [0, 'Gracciano', 'dorf', 'Ciao! Wir starten in Gracciano, auf 300 Metern. Links vorne siehst du Montepulciano.'],
+      [0.6, 'Via di Graccianello', 'ebene', 'Links die Reben, rechts die Ebene mit dem Bach Salarco. Fahr dich schön warm.'],
+      [2.09, 'Am Waldrand', 'wald', 'Noch 700 Meter flach. Trink etwas, gleich geht es links hinauf.'],
+      [2.79, 'Via di Torrita', 'hang', 'Jetzt beginnt der Anstieg: zwei Kilometer, im Schnitt 9 %. Such dir einen Rhythmus.'],
+      [3.66, 'Oliven und Höfe', 'oliven', 'Die Reben sind durch, jetzt kommen Felder und Olivenbäume. Schau nach rechts ins Tal.'],
+      [4.8, 'Viale Calamandrei', 'viale', 'Geschafft, das Steilste liegt hinter uns! Auf dem Rücken erholen wir uns.'],
+      [5.86, 'Sant’Agnese', 'vorstadt', 'Noch eine kurze Rampe bis zur Kirche Sant’Agnese.'],
+      [6.362, 'Porta al Prato und Corso', 'gasse', 'Durch das Stadttor! Ab hier Pflaster und immer bergauf.'],
+      [7.215, 'Piazza Grande', 'piazza', 'Piazza Grande, 605 Meter! Bravissimo!'],
+    ],
+    talk: [[1.5, 'Siehst du die Stadt? Dort oben ist unser Ziel.'], [3.2, 'Das ist eine der steilen Stellen. Klein schalten, ruhig bleiben.'], [4.45, 'Jetzt wird es am steilsten. Noch 300 Meter!'],
+      [5.4, 'Hier geht es sogar ein Stück bergab. Locker weitertreten.'], [6.53, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [6.85, 'Noch 400 Meter. Gleich sind wir oben!']],
+    photoKm: 5.03, tourKm: [0.15, 1.45, 2.35, 3.25, 4.3, 5.1, 6.12, 6.34, 6.52, 7.2],
+  },
 ];
 
 // Workout-Objekt für den Workout-Player (gleiches Format wie LIBRARY)
@@ -336,6 +368,7 @@ function worldRideById(id) { return WORLD_RIDES.find((r) => r.id === id) || null
 // gleichen Ort. So stehen Hügel, Tore und Wahrzeichen genau am richtigen Intervall.
 // speedFn(watt, steigung%) → m/s (Physik aus ftms.js)
 function buildWorldRoute(ride, ftp, speedFn) {
+  if (ride.real) return worldPlan(ride, ftp, speedFn).route;
   const T = ride.segments.reduce((s, x) => s + x.duration, 0);
   const rawP = new Float32Array(T + 1);
   const rawG = new Float32Array(T + 1);
@@ -435,9 +468,97 @@ function nextWorldRide(store) {
   return open.sort((a, b) => a.level - b.level || a.minutes - b.minutes)[0] || null;
 }
 
+// --- Echte Strecken ------------------------------------------------------------
+// Hier steht der Ort fest und die Zeit ergibt sich: Aus Höhenprofil, eigener FTP und Gewicht
+// wird gerechnet, wie lange jeder Abschnitt dauert. Das Ergebnis hat das gleiche Format wie
+// die anderen Fahrten (Abschnitte in Sekunden, Stationen in Minuten).
+const COBBLE_WORLD_CRR = 0.006;               // Steinplatten in der Stadt rollen etwas schwerer
+function worldRealData(ride) { return (typeof WORLD_ROUTES !== 'undefined' ? WORLD_ROUTES : require('./worldroutes.js').WORLD_ROUTES)[ride.real]; }
+function realAt(R, arr, x) {                  // Wert bei x Metern (letztes Stück ist kürzer als step)
+  const n = arr.length - 1; const i = Math.min(n - 1, Math.max(0, Math.floor(x / R.step)));
+  const a = i * R.step; const b = i === n - 1 ? R.len : a + R.step;
+  return arr[i] + (arr[i + 1] - arr[i]) * Math.min(1, Math.max(0, (x - a) / (b - a)));
+}
+function realAlt(R, x) { return realAt(R, R.alt, x) / 10; }
+// Steigung in %, über 30 m gemittelt
+function realGrade(R, x) { const a = Math.max(0, x - 15); const b = Math.min(R.len, x + 15); return ((realAlt(R, b) - realAlt(R, a)) / (b - a)) * 100; }
+
+// Liefert { ride, route } für die eigene FTP; bei den übrigen Fahrten bleibt ride unverändert.
+function worldPlan(ride, ftp, speedFn) {
+  if (!ride.real) return { ride, route: buildWorldRoute(ride, ftp, speedFn) };
+  const R = worldRealData(ride);
+  const ends = ride.sections.map((q) => Math.min(R.len, q[0] * 1000));
+  const cobble = (ride.stops.find((q) => q[2] === 'gasse') || [1e6])[0] * 1000;
+  const P = []; const G = []; const V = []; const D = [0]; const S = [];
+  let x = 0; let cur = 3; let k = 0;
+  while (x < R.len - 0.5 && P.length < 20000) {
+    while (k < ends.length - 1 && x >= ends[k]) k++;
+    const from = k ? ends[k - 1] : 0; const p = ride.sections[k][1];
+    const rel = Array.isArray(p) ? p[0] + ((p[1] - p[0]) * (x - from)) / (ends[k] - from) : p;
+    const g = realGrade(R, x);
+    const want = Math.min(12.5, Math.max(0.9, speedFn(rel * ftp, g, x >= cobble ? COBBLE_WORLD_CRR : undefined)));
+    cur += (want - cur) * 0.2;
+    P.push(rel * ftp); G.push(g); V.push(cur); S.push(k);
+    x = Math.min(R.len, x + cur); D.push(x);
+  }
+  D[D.length - 1] = R.len;
+  const T = P.length;
+  P.push(P[T - 1]); G.push(G[T - 1]); V.push(V[T - 1]); S.push(S[T - 1]);
+  const base = realAlt(R, 0);
+  const h = Float64Array.from(D, (d) => realAlt(R, d) - base);
+  const up = new Float32Array(T + 1); for (let i = 1; i <= T; i++) up[i] = up[i - 1] + Math.max(0, h[i] - h[i - 1]);   // Höhenmeter bis hierher
+  const ascent = up[T];
+  const route = { T, up, power: Float32Array.from(P), grade: Float32Array.from(G), v: Float32Array.from(V), d: Float64Array.from(D), h, seg: Uint8Array.from(S), length: R.len, ascent, real: R };
+  const min = (km) => worldTimeAt(route, km * 1000) / 60;
+  const segments = ride.sections.map(([, p, label], i) => {
+    const a = i ? ends[i - 1] : 0; const ramp = Array.isArray(p);
+    return {
+      kind: ramp ? 'ramp' : 'steady', duration: S.slice(0, T).filter((q) => q === i).length, from: ramp ? p[0] : p, to: ramp ? p[1] : p, unit: 'ftp', label, cadence: 0,
+      grade: Math.round(((realAlt(R, ends[i]) - realAlt(R, a)) / (ends[i] - a)) * 1000) / 10, end: ends[i],
+    };
+  });
+  return {
+    route,
+    ride: {
+      ...ride, segments, alt: base, estimate: T / 60, photo: min(ride.photoKm), tour: ride.tourKm.map(min),
+      chapters: ride.stops.map(([km, name, biome, say]) => ({ at: min(km), km, name, biome, say })), says: ride.talk.map(([km, text]) => [min(km), text]),
+    },
+  };
+}
+
+// Landschaft einer echten Strecke: Kilometerangaben in Minuten umrechnen
+function worldSceneFor(scene, route) {
+  if (!scene.km) return scene;
+  const M = (km) => worldTimeAt(route, km * 1000) / 60;
+  const at = (list) => (list || []).map((q) => ({ ...q, at: M(q.at) }));
+  const span = (list) => (list || []).map((q) => ({ ...q, from: M(q.from), to: M(q.to) }));
+  return { ...scene, sky: at(scene.sky), marks: at(scene.marks), actors: at(scene.actors), weather: span(scene.weather), tunnels: span(scene.tunnels), bridges: span(scene.bridges) };
+}
+
+// Höhenprofil im Format der Pässe (climbs.js): Punkte alle 100 m
+function worldProfile(ride) {
+  const R = worldRealData(ride); const pts = []; const grades = [];
+  for (let d = 0; d < R.len; d += 100) pts.push({ d, alt: realAlt(R, d) });
+  pts.push({ d: R.len, alt: realAlt(R, R.len) });
+  for (let i = 1; i < pts.length; i++) grades.push(((pts[i].alt - pts[i - 1].alt) / (pts[i].d - pts[i - 1].d)) * 100);
+  return { length: R.len, pts, grades };
+}
+
+// Im Steigungsmodus gibst du die Leistung selbst vor: genug Druck zählt, mehr ist auch gut
+const WORLD_SLOPE_MIN = 0.85;
+function worldSlopeHit(power, target) { return !target || power >= target * WORLD_SLOPE_MIN; }
+
+// Damit Liste, Karten und Tests auch die echten Strecken lesen können: einmal mit FTP 200 W und 90 kg rechnen
+for (let i = 0; i < WORLD_RIDES.length; i++) {
+  if (!WORLD_RIDES[i].real) continue;
+  const sp = typeof speedForPower === 'function' ? speedForPower : require('./ftms.js').speedForPower;
+  WORLD_RIDES[i] = worldPlan(WORLD_RIDES[i], 200, (p, g, crr) => sp(p, g, 90, crr)).ride;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     WORLD_RIDES, WORLD_LEVELS, worldWorkout, worldRideById, buildWorldRoute, smoothSeries, seriesAt, worldTimeAt,
     worldChapterIndex, worldItems, worldHit, worldCadenceHit, nextWorldRide, ITEM_GAP_S,
+    worldPlan, worldSceneFor, worldProfile, worldRealData, realAlt, realGrade, worldSlopeHit, COBBLE_WORLD_CRR,
   };
 }

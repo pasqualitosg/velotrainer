@@ -355,11 +355,14 @@ test('Verdichten für Diagramme', () => {
 });
 
 // --- Weltreise ------------------------------------------------------------------
-const worldSpeed = (watt, grade) => f.speedForPower(watt, grade, 90);
+const worldSpeed = (watt, grade, crr) => f.speedForPower(watt, grade, 90, crr);
+const TIMED_RIDES = wr.WORLD_RIDES.filter((r) => !r.real);   // Fahrten mit fester Dauer
+const REAL_RIDES = wr.WORLD_RIDES.filter((r) => r.real);     // nachgebaute echte Strassen
 test('Weltreise: zehn Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', () => {
-  assert.equal(wr.WORLD_RIDES.length, 10);
+  assert.equal(TIMED_RIDES.length, 10);
+  assert.equal(REAL_RIDES.length, 1);
   for (const m of [30, 45, 60]) {
-    const set = wr.WORLD_RIDES.filter((r) => r.minutes === m);
+    const set = TIMED_RIDES.filter((r) => r.minutes === m);
     assert.deepEqual([...new Set(set.map((r) => r.level))].sort(), [1, 2, 3]);
     for (const r of set) assert.equal(r.segments.reduce((x, y) => x + y.duration, 0), m * 60, r.id);
     // «schwer» belastet mehr als «mittel», «mittel» mehr als «leicht»
@@ -369,7 +372,7 @@ test('Weltreise: zehn Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', 
   assert.equal(new Set(wr.WORLD_RIDES.map((r) => r.country)).size, 9);
 });
 test('Weltreise: Ein- und Ausrollen, vernünftige Zielwerte', () => {
-  for (const r of wr.WORLD_RIDES) {
+  for (const r of TIMED_RIDES) {
     const first = r.segments[0]; const last = r.segments[r.segments.length - 1];
     assert.ok(first.from <= 0.55 && first.duration >= 240, r.id);
     assert.ok(last.to <= 0.5 && last.duration >= 180, r.id);
@@ -384,9 +387,9 @@ test('Weltreise: Stationen, Szenen, Bilder und Symbole vollständig', () => {
     assert.equal(r.chapters[0].at, 0);
     r.chapters.forEach((ch, i) => {
       assert.ok(sc.biomes[ch.biome], `${r.id}: ${ch.biome}`);
-      if (i) assert.ok(ch.at > r.chapters[i - 1].at && ch.at < r.minutes, `${r.id}: ${ch.name}`);
+      if (i) assert.ok(ch.at > r.chapters[i - 1].at && ch.at < (r.estimate || r.minutes), `${r.id}: ${ch.name}`);
     });
-    for (const m of [...r.tour, r.photo, ...r.says.map((x) => x[0])]) assert.ok(m >= 0 && m < r.minutes, r.id);
+    for (const m of [...r.tour, r.photo, ...r.says.map((x) => x[0])]) assert.ok(m >= 0 && m < (r.estimate || r.minutes), r.id);
     assert.ok(fs.existsSync(path.join(dir, `${r.id}.jpg`)), `Bild ${r.id}`);
     assert.ok(fs.existsSync(path.join(dir, `item-${r.item.kind}.png`)), `Symbol ${r.item.kind}`);
   }
@@ -399,12 +402,12 @@ test('Weltreise: alle Objekte der Landschaften lassen sich bauen', async () => {
     for (const b of Object.values(sc.biomes)) for (const o of [...(b.rows || []), ...(b.scatter || [])]) used.add(o.kind);
     for (const o of sc.marks || []) used.add(o.kind);
     for (const o of sc.actors || []) { if (o.geo) used.add(o.geo); for (const c of o.cars || []) used.add(c); if (o.kind === 'botti') for (const k of ['botteRoll', 'spinA', 'spinB', 'spinC']) used.add(k); }
-    if (sc.borgo) used.add('borgo');
+    if (sc.borgo || sc.km) used.add('borgo');
   }
   for (const k of used) for (const lvl of [0, 1]) { const g = kit.geometry(k, lvl); assert.ok(g.attributes.position.count > 0, k); assert.ok(g.attributes.position.array.every(Number.isFinite), `${k}: ungültige Zahl`); }
   for (const r of wr.WORLD_RIDES) assert.ok(kit.items.includes(r.item.kind), r.item.kind);
 });
-test('Weltreise: zwei Etappen in Italien zählen als ein Land', () => {
+test('Weltreise: mehrere Etappen in Italien zählen als ein Land', () => {
   const nine = Object.fromEntries(wr.WORLD_RIDES.filter((r) => r.id !== 'welt-nepal').map((r) => [r.id, { count: 1 }]));
   assert.equal(g.worldCountries({ world: nine }), 8);
   assert.equal(g.worldCountries({ world: { ...nine, 'welt-nepal': { count: 1 } } }), 9);
@@ -413,7 +416,7 @@ test('Weltreise: zwei Etappen in Italien zählen als ein Land', () => {
 test('Weltreise: Strecke läuft vorwärts und lässt sich umkehren', () => {
   for (const r of wr.WORLD_RIDES) {
     const rt = wr.buildWorldRoute(r, 200, worldSpeed);
-    assert.equal(rt.T, r.minutes * 60);
+    assert.equal(rt.T, r.real ? Math.round(r.estimate * 60) : r.minutes * 60);
     for (let i = 1; i <= rt.T; i++) if (!(rt.d[i] > rt.d[i - 1])) assert.fail(`${r.id} bei ${i} s`);
     for (const t of [0, 100.5, rt.T / 2, rt.T - 1]) near(wr.worldTimeAt(rt, wr.seriesAt(rt.d, t)), t, 0.01);
     assert.ok(Number.isFinite(rt.ascent) && rt.length > 5000);
@@ -432,6 +435,40 @@ test('Weltreise: Treffer nach Watt und Kadenz', () => {
   assert.ok(wr.worldHit(90, 80) && !wr.worldHit(95, 80));
   assert.ok(wr.worldHit(0, null));
   assert.ok(wr.worldCadenceHit(84, 90) && !wr.worldCadenceHit(80, 90) && wr.worldCadenceHit(50, 0));
+});
+test('Echte Strecke: Länge, Höhen und Steigungen wie in den Kartendaten', () => {
+  const r = REAL_RIDES[0]; const R = wr.worldRealData(r); const { ride, route } = wr.worldPlan(r, 200, worldSpeed);
+  near(route.length, 7265.3, 0.1);
+  assert.equal(R.alt.length, R.head.length); assert.equal(R.alt.length, Math.floor(R.len / R.step) + 2);
+  near(wr.realAlt(R, 0), 300, 5); near(wr.realAlt(R, R.len), 605, 0.2);          // Gracciano rund 300 m, Piazza Grande 605 m
+  assert.ok(route.ascent > 320 && route.ascent < 350, String(route.ascent));
+  assert.ok(Math.max(...route.grade) < 15 && Math.min(...route.grade) > -8);
+  near(((wr.realAlt(R, 4780) - wr.realAlt(R, 2780)) / 2000) * 100, 9.1, 0.4);       // Via di Torrita
+  near(route.h[route.T] + ride.alt, 605, 0.2); near(route.up[route.T], route.ascent, 0.01);
+  assert.equal(ride.segments.reduce((x, y) => x + y.duration, 0), route.T);
+  // angezeigte Steigung passt zur Höhenänderung
+  for (let x = 100; x < 7100; x += 250) near(wr.realGrade(R, x), ((wr.realAlt(R, x + 15) - wr.realAlt(R, x - 15)) / 30) * 100, 0.01);
+});
+test('Echte Strecke: mehr Leistung ist schneller, weniger Gewicht auch', () => {
+  const r = REAL_RIDES[0]; const time = (ftp, kg) => wr.worldPlan(r, ftp, (p, q, c) => f.speedForPower(p, q, kg, c)).ride.estimate;
+  assert.ok(time(250, 90) < time(200, 90) && time(200, 90) < time(150, 90) && time(200, 75) < time(200, 90));
+  assert.ok(time(200, 90) > 30 && time(200, 90) < 45);
+  const p1 = wr.worldPlan(r, 150, worldSpeed).ride; const p2 = wr.worldPlan(r, 300, worldSpeed).ride;
+  p1.chapters.forEach((ch, i) => { assert.equal(ch.km, p2.chapters[i].km); if (i) assert.ok(ch.at > p2.chapters[i].at); });   // gleicher Ort, andere Zeit
+});
+test('Echte Strecke: Landschaft liegt am richtigen Kilometer, Profil für die Anzeige', () => {
+  const r = REAL_RIDES[0]; const { route } = wr.worldPlan(r, 200, worldSpeed); const raw = WORLD_SCENES[r.id]; const sc = wr.worldSceneFor(raw, route);
+  sc.marks.forEach((q, i) => near(wr.seriesAt(route.d, q.at * 60) / 1000, raw.marks[i].at, 0.002));
+  assert.equal(wr.worldSceneFor(WORLD_SCENES['welt-toskana'], route), WORLD_SCENES['welt-toskana']);
+  const pr = wr.worldProfile(r); assert.equal(pr.pts.length, pr.grades.length + 1); near(c.altAt(pr, 4000), wr.realAlt(wr.worldRealData(r), 4000), 0.1);
+});
+test('Echte Strecke: im Steigungsmodus zählt genug Druck, Bestzeit wird behalten', () => {
+  assert.ok(wr.worldSlopeHit(170, 200) && wr.worldSlopeHit(320, 200) && !wr.worldSlopeHit(160, 200) && wr.worldSlopeHit(0, null));
+  const many = (p) => Array.from({ length: 60 }, () => ({ target: 200, power: p }));
+  assert.equal(w.accuracy(many(300), 5, 0.1, 0.85), 1); assert.equal(w.accuracy(many(300)), 0); assert.equal(w.accuracy(many(160), 5, 0.1, 0.85), 0);
+  let p = g.stampPassport({}, 'welt-gracciano', { items: 10, time: 2400 }); p = g.stampPassport(p, 'welt-gracciano', { items: 5, time: 2600 });
+  assert.equal(p['welt-gracciano'].time, 2400); p = g.stampPassport(p, 'welt-gracciano', { items: 5 }); assert.equal(p['welt-gracciano'].time, 2400);
+  assert.ok(!('time' in g.stampPassport({}, 'welt-toskana', { items: 3 })['welt-toskana']));
 });
 test('Weltreise: Reisepass und nächste Etappe', () => {
   assert.equal(wr.nextWorldRide({}).id, 'welt-toskana');

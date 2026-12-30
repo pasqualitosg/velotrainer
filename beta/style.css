@@ -675,6 +675,7 @@ kbd {
 .w-group { display: flex; align-items: baseline; gap: 0.6rem; margin: 1.5rem 0 0.6rem; }
 .w-group b { font-family: var(--num); font-weight: 700; font-size: 2.1rem; line-height: 1; }
 .w-group span { color: var(--mist); }
+.w-group .w-group-text { font-size: 1.6rem; white-space: nowrap; }
 .w-row { display: grid; gap: 0.8rem; }
 .w-card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; padding: 0; border: 0; border-radius: var(--r-lg); overflow: hidden; background: var(--rock); color: var(--snow); font: inherit; text-align: left; cursor: pointer; }
 .w-card-pic { position: relative; flex: none; width: 100%; aspect-ratio: 16 / 9; background: var(--rock-2); overflow: hidden; }
@@ -767,6 +768,14 @@ kbd {
 .wv-cad b { font-family: var(--num); font-size: 1.9rem; line-height: 1; }
 .wv-cad span { opacity: 0.8; }
 .wv-cad.is-ok b { color: #ffd84a; }
+/* Steigung, die gerade gefahren wird: Keil und Zahl in der Farbe der Steigung */
+.wv-grade { display: flex; align-items: center; gap: 0.45rem; width: max-content; margin-top: 0.7rem; padding: 0.3rem 0.75rem 0.3rem 0.55rem; border-radius: 12px; background: rgba(8, 18, 26, 0.62); font-family: var(--num); text-shadow: none; }
+.wv-grade svg { width: clamp(44px, 4.6vw, 66px); height: auto; flex: none; }
+.wv-grade polygon { fill: var(--grade, #2fbf71); stroke: var(--grade, #2fbf71); stroke-width: 1.5; stroke-linejoin: round; transition: fill 0.4s ease; }
+.wv-grade b { font-weight: 700; font-size: clamp(2.5rem, 4.2vw, 3.8rem); line-height: 0.95; min-width: 2.1em; text-align: right; }
+.wv-grade span { font-size: 1.05rem; font-weight: 600; opacity: 0.9; }
+.world:not(.is-real) .wv-alt { display: none; }
+.sum-time { margin: 0.5rem 0 0; }
 .wv-r { position: absolute; right: max(1rem, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 0.7rem); text-align: right; max-width: 46%; }
 .wv-remain { font-family: var(--num); font-weight: 700; font-size: clamp(3rem, 7.6vw, 5.2rem); line-height: 0.9; }
 .wv-remain.is-soon { color: var(--signal); animation: w-beat 1s ease infinite; }
@@ -816,7 +825,9 @@ kbd {
   .wv-remain { font-size: 3.4rem; }
   .wv-stats { gap: 0.1rem 0.9rem; font-size: 0.86rem; }
   .wv-stats b { font-size: 1.4rem; }
-  .wv-kj { display: none; }
+  .wv-kj, .wv-alt { display: none; }
+  .is-real .wv-goal { font-size: 1.2rem; }
+  .wv-grade b { font-size: 2.2rem; }
   .world.has-ctl .wv-foot { bottom: calc(env(safe-area-inset-bottom) + 7.6rem); }
   .wv-ctl > div { width: 100%; justify-content: space-between; }
   .wv-ctl .btn { flex: 1; padding: 0.4rem 0.35rem; font-size: 0.86rem; }
@@ -828,6 +839,9 @@ kbd {
   .wv-cad, .wv-next { font-size: 0.85rem; }
   .wv-cad b { font-size: 1.4rem; }
   .wv-chart { height: 36px; }
+  .wv-grade { margin-top: 0.4rem; padding: 0.2rem 0.6rem 0.2rem 0.45rem; }
+  .wv-grade svg { width: 34px; }
+  .wv-grade b { font-size: 1.8rem; }
   .wv-count { margin-top: 0.3rem; }
   .wv-ctl { flex-wrap: nowrap; gap: 0.35rem; padding-top: 0.5rem; padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
   .wv-ctl > div { gap: 0.35rem; }

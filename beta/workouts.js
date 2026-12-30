@@ -284,7 +284,8 @@ function ftpFromRamp(powerPerSecond) {
 // samples: [{ target, power }] im Sekundentakt; target null = Freifahrt.
 // Die ersten Sekunden nach jedem Zielwechsel zählen nicht (ERG regelt ca. 3 s nach).
 
-function accuracy(samples, settleS = 5, tolerance = 0.10) {
+// minShare: im Steigungsmodus zählt alles ab diesem Anteil vom Richtwert (mehr ist auch gut)
+function accuracy(samples, settleS = 5, tolerance = 0.10, minShare = null) {
   let counted = 0;
   let hits = 0;
   let sinceChange = 0;
@@ -297,7 +298,7 @@ function accuracy(samples, settleS = 5, tolerance = 0.10) {
     if (sinceChange < settleS) continue;
     counted++;
     const tol = Math.max(10, s.target * tolerance);
-    if (Math.abs(s.power - s.target) <= tol) hits++;
+    if (minShare !== null ? s.power >= s.target * minShare : Math.abs(s.power - s.target) <= tol) hits++;
   }
   return counted ? hits / counted : null;
 }

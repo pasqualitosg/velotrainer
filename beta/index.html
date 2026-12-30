@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="top">
@@ -250,7 +250,7 @@
     <!-- ===================== Weltreise ===================== -->
     <section id="tab-world" class="tab" data-tab="world" hidden>
       <h2>Weltreise</h2>
-      <p class="hint hint-left">Zehn geführte Fahrten in neun Ländern. Der Trainer steuert die Watt, die Landschaft macht mit: Harte Abschnitte sind Hügel, Geysire oder Wettrennen. Für jede Etappe gibt es einen Stempel im Reisepass.</p>
+      <p class="hint hint-left">Elf geführte Fahrten in neun Ländern. Der Trainer steuert die Watt, die Landschaft macht mit: Harte Abschnitte sind Hügel, Geysire oder Wettrennen. Für jede Etappe gibt es einen Stempel im Reisepass. Gracciano – Montepulciano ist eine echte Strasse: Dort spürst du die echte Steigung.</p>
       <div id="worldList"></div>
       <div id="postcardBox" hidden>
         <h3>Deine Postkarten</h3>
@@ -460,6 +460,16 @@
       <div id="wiFacts" class="cl-facts"></div>
       <ol id="wiStops" class="w-stops"></ol>
       <div class="w-item"><img id="wiItem" alt=""><p id="wiItemText"></p></div>
+      <div id="wiReal" hidden>
+        <fieldset class="w-int">
+          <legend>Was soll der Trainer machen?</legend>
+          <label><input type="radio" name="wiTr" value="real" checked><span>Echte Steigung<small>wie auf der Strasse</small></span></label>
+          <label><input type="radio" name="wiTr" value="soft"><span>Halbe Steigung<small>leichter zu treten</small></span></label>
+          <label><input type="radio" name="wiTr" value="erg"><span>Feste Watt<small>Trainer hält das Ziel</small></span></label>
+        </fieldset>
+        <p id="wiRealText" class="hint hint-left w-ftp"></p>
+        <p class="hint hint-left w-ftp">Strassenverlauf: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>. Höhen: Geländemodelle EU-DEM (Copernicus) und SRTM (NASA), geglättet. Kurze Rampen können in Wirklichkeit etwas steiler oder flacher sein.</p>
+      </div>
       <fieldset class="w-int">
         <legend>Wie fühlst du dich heute?</legend>
         <label><input type="radio" name="wiInt" value="85"><span>Müde<small id="wiW85"></small></span></label>
@@ -487,6 +497,7 @@
         <div class="wv-bar" aria-hidden="true"><i id="wvZone"></i><em id="wvNow"></em></div>
         <div class="wv-goal" id="wvTarget">Ziel 0 W</div>
         <div class="wv-cad"><b id="wvCad">0</b> U/min <span id="wvCadGoal"></span></div>
+        <div class="wv-grade" id="wvGradeBox"><svg viewBox="0 0 44 31" aria-hidden="true"><polygon id="wvWedge" points="0,30 44,30 44,29"/></svg><b id="wvGrade">0.0</b><span>% Steigung</span></div>
       </div>
       <div class="wv-r">
         <div class="wv-remain" id="wvRemain">0:00</div>
@@ -499,8 +510,8 @@
       <div class="wv-paused" id="wvPaused" hidden>Pause. Tritt in die Pedale, dann geht es weiter.</div>
       <div class="wv-foot">
         <div class="wv-stats">
-          <span><b id="wvKmh">0.0</b> km/h</span><span><b id="wvKm">0.0</b> km</span><span><b id="wvHm">0</b> Hm</span><span class="wv-kj"><b id="wvKj">0</b> kJ</span>
-          <span class="wv-time"><b id="wvElapsed">0:00</b> von <span id="wvTotal">0:00</span></span>
+          <span><b id="wvKmh">0.0</b> km/h</span><span><b id="wvKm">0.0</b> km</span><span><b id="wvHm">0</b> Hm</span><span class="wv-alt"><b id="wvAlt">0</b> m ü. M.</span><span class="wv-kj"><b id="wvKj">0</b> kJ</span>
+          <span class="wv-time"><b id="wvElapsed">0:00</b> <span id="wvTotal">von 0:00</span></span>
         </div>
         <canvas id="wvChart" class="wv-chart"></canvas>
       </div>
@@ -608,18 +619,19 @@
     </div>
   </div>
 
-  <script src="ftms.js?v=15"></script>
-  <script src="workouts.js?v=15"></script>
-  <script src="game.js?v=15"></script>
-  <script src="climbs.js?v=15"></script>
-  <script src="landscape.js?v=15"></script>
-  <script src="streetview.js?v=15"></script>
-  <script src="worlds.js?v=15"></script>
-  <script src="worldscenes.js?v=15"></script>
-  <script src="worldkit.js?v=15"></script>
-  <script src="worldview.js?v=15"></script>
-  <script src="worldsound.js?v=15"></script>
-  <script src="rides.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="ftms.js?v=16"></script>
+  <script src="workouts.js?v=16"></script>
+  <script src="game.js?v=16"></script>
+  <script src="climbs.js?v=16"></script>
+  <script src="landscape.js?v=16"></script>
+  <script src="streetview.js?v=16"></script>
+  <script src="worldroutes.js?v=16"></script>
+  <script src="worlds.js?v=16"></script>
+  <script src="worldscenes.js?v=16"></script>
+  <script src="worldkit.js?v=16"></script>
+  <script src="worldview.js?v=16"></script>
+  <script src="worldsound.js?v=16"></script>
+  <script src="rides.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

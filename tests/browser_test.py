@@ -4,6 +4,7 @@ Start (im Repo-Ordner):  python3 tests/browser_test.py         → Beta
                          python3 tests/browser_test.py haupt   → Hauptversion
 Startet selbst einen lokalen Webserver und legt Screenshots in tests/screens/ ab.
 """
+import re
 import http.server
 import pathlib
 import socketserver
@@ -399,6 +400,7 @@ def main():
         d0 = page.evaluate('window.__vt.world.dist')
         page.wait_for_timeout(2500)
         check('Weltreise: Fahrt läuft im ERG-Workout, das Velo rollt', page.evaluate('window.__vt.state.mode') == 'workout' and page.evaluate('window.__vt.world.dist') > d0)
+        check('Weltreise: Steigung in Prozent sichtbar', page.is_visible('#wvGradeBox') and re.fullmatch(r'−?\d+\.\d', page.inner_text('#wvGrade')) is not None)
         check('Weltreise: Ziel und Restzeit angezeigt', 'Ziel' in page.inner_text('#wvTarget') and ':' in page.inner_text('#wvRemain'))
         page.evaluate('window.__vt.fastForward(395)')
         page.wait_for_function('window.__vt.world.items >= 1', timeout=90000)
@@ -422,6 +424,35 @@ def main():
         page.click('.tabbar-btn[data-go="progress"]')
         page.wait_for_timeout(300)
         check('Weltreise: Stempel im Reisepass', page.locator('#passportGrid .is-done').count() == 1)
+
+        # Echte Strecke Gracciano – Montepulciano: der Trainer bekommt die echte Steigung
+        if page.locator('.w-card[data-id="welt-gracciano"]').count():
+            page.click('.tabbar-btn[data-go="world"]')
+            page.click('.w-card[data-id="welt-gracciano"]')
+            page.wait_for_timeout(500)
+            facts = page.inner_text('#wiFacts')
+            check('Echte Strecke: Startseite mit Kilometern, Höhenmetern und Trainerwahl', '7.3' in facts and '336' in facts and page.is_visible('#wiReal') and page.locator('input[name="wiTr"]').count() == 3)
+            page.screenshot(path=str(SHOTS / '35_gracciano_start.png'))
+            page.click('#wiRideBtn')
+            page.wait_for_function('window.__vt.world && window.__vt.world.ready', timeout=120000)
+            page.wait_for_timeout(5000)
+            q = page.evaluate('window.__vt.state.wo')
+            check('Echte Strecke: fährt nach Leistung, nicht nach Uhr', q['real']['slope'] and q['real']['dist'] > 5 and abs(q['real']['length'] - 7265.3) < 1)
+            page.evaluate("window.__vt.fastForward(worldTimeAt(worldPlan(worldRideById('welt-gracciano'), window.__vt.state.settings.ftp, (p, g, c) => speedForPower(p, g, window.__vt.state.settings.mass, c || window.__vt.state.settings.crr, window.__vt.state.settings.cw)).route, 3850) - window.__vt.state.wo.t)")
+            page.wait_for_timeout(7000)
+            q = page.evaluate('window.__vt.state.wo')
+            shown = float(page.inner_text('#wvGrade').replace('−', '-'))
+            check(f'Echte Strecke: am Berg zeigt die Anzeige die echte Steigung ({shown} %)', 7 < shown < 13 and abs(shown - q['real']['grade']) < 0.8)
+            sent = page.evaluate('window.__vt.demoGrade')
+            check(f'Echte Strecke: der Trainer bekommt die Steigung ({sent} %)', sent is not None and abs(sent - q['real']['grade'] * 90 / 85) < 1.5)
+            check('Echte Strecke: Richtwert und Restdistanz', 'Richtwert' in page.inner_text('#wvTarget') and page.inner_text('#wvRemain').endswith('m'))
+            page.screenshot(path=str(SHOTS / '36_gracciano_berg.png'))
+            page.evaluate('window.__vt.addRideSeconds(1200, 170)')
+            page.evaluate('window.__vt.fastForward(9000)')
+            page.wait_for_selector('#summary:not([hidden])', timeout=60000)
+            rec = page.evaluate("window.__vt.state.profile.world['welt-gracciano']")
+            check('Echte Strecke: Stempel, aber keine Bestzeit nach Überspringen', rec['count'] == 1 and 'time' not in rec)
+            page.click('#sumCloseBtn')
 
         # Querformat
         page.set_viewport_size({'width': 852, 'height': 393})

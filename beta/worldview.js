@@ -88,9 +88,27 @@ function createWorldView(opts) {
   const L = route.length * VS;
   const sAtT = (t) => seriesAt(route.d, t) * VS;          // Sekunde → Welt-Meter
   const sAtMin = (m) => sAtT(m * MIN);
-  const waves = SC.curve.map(([a, len], i) => ({ a, k: (2 * Math.PI) / len, p: (seedN * (i + 1) * 0.7) % 6.28 }));
-  function X(s) { let x = 0; for (const w of waves) x += w.a * (Math.sin(s * w.k + w.p) - Math.sin(w.p)); return x; }
-  function dX(s) { let x = 0; for (const w of waves) x += w.a * w.k * Math.cos(s * w.k + w.p); return x; }
+  const waves = (SC.curve || []).map(([a, len], i) => ({ a, k: (2 * Math.PI) / len, p: (seedN * (i + 1) * 0.7) % 6.28 }));
+  // Echte Strecke: Richtung aus der Karte. Die Strasse läuft in der App immer ungefähr nach −z, darum
+  // wird die langsame Drehung herausgerechnet (base) und an Sonne, Berge und Stadt weitergegeben;
+  // die Kurven selbst bleiben, höchstens rund 38 Grad, in den Gassen rund 24 Grad.
+  const RT = route.real || null; const XSTEP = 4; const XPRE = 220; let xTab = null; let dTab = null; let bTab = null;
+  if (RT) {
+    const n = Math.ceil(L / XSTEP) + XPRE + 520; const hd = new Float32Array(n); const town = (ride.stops.find((q) => q[2] === 'gasse') || [99])[0] * 1000;
+    for (let i = 0; i < n; i++) hd[i] = realAt(RT, RT.head, clamp(((i - XPRE) * XSTEP) / VS, 0, RT.len));
+    const blur = (a, m) => { const w = Math.round(m * VS / XSTEP); return smoothSeries(smoothSeries(smoothSeries(a, w), w), w); };
+    const fine = blur(hd, 12); bTab = blur(hd, 150); dTab = new Float32Array(n); xTab = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const lim = lerp(38, 24, smooth(town - 60, town + 20, ((i - XPRE) * XSTEP) / VS)); dTab[i] = Math.tan((lim * Math.tanh((fine[i] - bTab[i]) / lim) * Math.PI) / 180); }
+    for (let i = 1; i < n; i++) xTab[i] = xTab[i - 1] + ((dTab[i - 1] + dTab[i]) / 2) * XSTEP;
+    const x0 = xTab[XPRE]; for (let i = 0; i < n; i++) xTab[i] -= x0;
+  }
+  const xAt = (tab, s) => { const u = clamp(s / XSTEP + XPRE, 0, tab.length - 1.001); const i = Math.floor(u); return tab[i] + (tab[i + 1] - tab[i]) * (u - i); };
+  const baseAt = (s) => (RT ? xAt(bTab, s) : 0);   // Himmelsrichtung, die in der App «geradeaus» ist
+  function X(s) {
+    if (RT) { const u = clamp(s / XSTEP + XPRE, 0, xTab.length - 1.001); const i = Math.floor(u); const f = u - i; const a = dTab[i]; const b = dTab[i + 1]; return xTab[i] + XSTEP * (a * f + ((b - a) * f * f) / 2); }
+    let x = 0; for (const w of waves) x += w.a * (Math.sin(s * w.k + w.p) - Math.sin(w.p)); return x;
+  }
+  function dX(s) { if (RT) return xAt(dTab, s); let x = 0; for (const w of waves) x += w.a * w.k * Math.cos(s * w.k + w.p); return x; }
   function frame(s) { const d = dX(s); const n = Math.sqrt(1 + d * d); return { d, n, yaw: -Math.atan(d) }; }
 
   const HSTEP = 8; const PRE = 60;             // 60 Stützpunkte vor dem Start
@@ -102,7 +120,7 @@ function createWorldView(opts) {
     const raw = new Float32Array(nH);
     for (let i = 0; i < nH; i++) {
       const s = (i - PRE) * HSTEP; const t = worldTimeAt(route, s / VS);
-      raw[i] = base + (seriesAt(route.h, t) - lo) * VS * EX * (SC.sea ? 0.8 : 1) + noise(s / 90, 3.3) * (SC.sea ? 0.5 : 1.1);
+      raw[i] = base + (seriesAt(route.h, t) - lo) * VS * EX * (SC.sea ? 0.8 : 1) + (RT ? 0 : noise(s / 90, 3.3) * (SC.sea ? 0.5 : 1.1));
     }
     const sm = smoothSeries(raw, 4); hTab.set(sm); hAvg.set(smoothSeries(raw, 60));
   }
@@ -141,8 +159,18 @@ function createWorldView(opts) {
     for (let i = 1; i < p.length; i++) if (d < p[i][0]) { const a = p[i - 1]; const b = p[i]; const t = (d - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * (t * t * (3 - 2 * t) * 0.6 + t * 0.4); }
     const z = p[p.length - 1]; const y = p[p.length - 2] || z; const g = z[0] > y[0] ? (z[1] - y[1]) / (z[0] - y[0]) : 0; return z[1] + g * Math.min(500, d - z[0]) * 0.5;
   }
+  // Echte Strecke: gemessene Höhen links und rechts der Strasse (70 und 220 m weit)
+  const crossTab = RT ? RT.cross.h.map((q, i) => { const c = realAlt(RT, Math.min(RT.len, i * RT.cross.step)); return q.map((y) => (y - c) * VS * EX); }) : null;
+  function crossH(u, d, s) {
+    const f = clamp(s / VS / RT.cross.step, 0, crossTab.length - 1.001); const i = Math.floor(f); const k = smooth(0, 1, f - i); const side = u < 0 ? [1, 0] : [2, 3];
+    const a = lerp(crossTab[i][side[0]], crossTab[i + 1][side[0]], k); const b = lerp(crossTab[i][side[1]], crossTab[i + 1][side[1]], k); const d1 = 70 * VS; const d2 = 220 * VS;
+    if (d <= 8) return 0;
+    if (d < d1) { const t = (d - 8) / (d1 - 8); return a * (t * t * (3 - 2 * t) * 0.55 + t * 0.45); }
+    if (d < d2) return lerp(a, b, (d - d1) / (d2 - d1));
+    return b + ((b - a) / (d2 - d1)) * Math.min(260, d - d2) * 0.4;
+  }
   function biomeH(B, u, d, s, h0, W) {
-    const S = u < 0 ? B.L : B.R; let h = polyH(S.p, d);
+    const S = u < 0 ? B.L : B.R; let h = polyH(S.p, d); if (RT && !B.flat) h += crossH(u, d, s);
     if (S.n) h += fbm(u * S.nf + 3.1, s * S.nf) * S.n * 2 * smooth(S.n0 || 7, (S.n0 || 7) + 60, d);
     if (S.r) h += (ridged(u * S.rf, s * S.rf + 7) - 0.45) * S.r * smooth(S.r0, S.r1, d);
     if (S.dune) {
@@ -564,21 +592,22 @@ function createWorldView(opts) {
       let c = null; if (/^(cypress|olive|oak|sakura|maple|birch|spruce|larch|jungle|palm|acacia|bush|rhodo|bamboo|grass|umbrella|rock|tea|vine)/.test(kind)) { const b = 0.84 + r() * 0.32; const h = (r() - 0.5) * 0.14; c = [b * (1 + h), b, b * (1 - h)]; } if (o.tint) c = lin(o.tint).map((v) => v * 1.6);
       const d = Math.abs(x - X(s)) / f.n; put(kind, visOf(kind, o.vis), d < (NEAR_D[kind] || 38), { x, y: y + (o.y || 0) * sc, z: -s, yaw, pitch, s: sc, c });
     };
+    const cleared = (s, l) => marks.some((q) => q.a.clear && Math.abs(q.s - s) < q.a.clear && (q.a.d === 0 || (q.a.d < 0) === (l < 0)) && Math.abs(l) > 5.2);   // Platz für Wahrzeichen
     const inBiome = (s) => { const m = mixAt(s); return m[2] < 0.5 ? m[0] : m[1]; };
     const taken = [];
     const B0 = inBiome(s0 + CH / 2); const set = new Set([inBiome(s0 + 1), B0, inBiome(s0 + CH - 1)]);
     for (const B of set) {
       for (const o of B.rows || []) {
-        const long = o.every <= 8 && /^(vine|tea|rail|wallStone|incaWall|guardRail|mura$)/.test(o.kind) ? o.every : 0;
+        const long = o.every <= 8 && /^(vine|tea|rail|wallStone|incaWall|guardRail|siepe|mura$)/.test(o.kind) ? o.every : 0;
         for (let k = Math.ceil((s0 - (o.off || 0)) / o.every); k * o.every + (o.off || 0) < s0 + CH; k++) {
           const s1 = k * o.every + (o.off || 0); if (inBiome(s1) !== B) continue;
-          for (const l0 of o.at) { const s = s1 + (o.jit ? (r() - 0.5) * 2 * o.jit : 0); const l = l0 + (o.jit ? (r() - 0.5) * o.jit * 0.5 : 0); if (tunnelAt(s, 4) || (Math.abs(l) > 5.6 && gapAt(s) > 0.02) || (gapAt(s) > 0.02 && !/^(guardRail)/.test(o.kind)) || (/^(guardRail|railStone)/.test(o.kind) && bridges.some((b) => b.kind !== 'arch' && s > b.a - 4 && s < b.b + 4))) continue; const n = frame(s).n; const x = X(s) + l * n; if (gapAt(s) > 0.02) { const f = frame(s); put(o.kind, 1e9, true, { x: X(s) + l / f.n, y: H(s) - 0.05, z: -s + (l * f.d) / f.n, yaw: f.yaw, pitch: Math.atan(slopeAt(s)), s: 1 }); } else if (o.abs !== undefined) { const f = frame(s); put(o.kind, 1e9, true, { x, y: waterAt(s) + o.abs - 0.35, z: -s, yaw: f.yaw, s: 1 }); } else place(o.kind, { ...o, water: false, slope: 9 }, s, x, { long, l: l * n }); }
+          for (const l0 of o.at) { if (cleared(s1, l0)) continue; const s = s1 + (o.jit ? (r() - 0.5) * 2 * o.jit : 0); const l = l0 + (o.jit ? (r() - 0.5) * o.jit * 0.5 : 0); if (tunnelAt(s, 4) || (Math.abs(l) > 5.6 && gapAt(s) > 0.02) || (gapAt(s) > 0.02 && !/^(guardRail)/.test(o.kind)) || (/^(guardRail|railStone)/.test(o.kind) && bridges.some((b) => b.kind !== 'arch' && s > b.a - 4 && s < b.b + 4))) continue; const n = frame(s).n; const x = X(s) + l * n; if (gapAt(s) > 0.02) { const f = frame(s); put(o.kind, 1e9, true, { x: X(s) + l / f.n, y: H(s) - 0.05, z: -s + (l * f.d) / f.n, yaw: f.yaw, pitch: Math.atan(slopeAt(s)), s: 1 }); } else if (o.abs !== undefined) { const f = frame(s); put(o.kind, 1e9, true, { x, y: waterAt(s) + o.abs - 0.35, z: -s, yaw: f.yaw, s: 1 }); } else place(o.kind, { ...o, water: false, slope: 9 }, s, x, { long, l: l * n }); }
         }
       }
       for (const o of B.scatter || []) {
         const dens = SMALL.test(o.kind) ? Q.dens * (/^(grass|rice)/.test(o.kind) ? 5 : 2.4) : 1; const want = (o.n * CH / 100) * dens; let n = Math.floor(want) + (r() < want % 1 ? 1 : 0);
         for (; n > 0; n--) {
-          const s = s0 + r() * CH; if (inBiome(s) !== B) continue; const side = o.side || (r() < 0.5 ? -1 : 1); const d = o.d0 + (o.d1 - o.d0) * Math.pow(r(), 1.45); if (tunnelAt(s, 8) && d < 16) continue; if (gapAt(s) > 0.02 && d < 60 && !o.water) continue; if (!SMALL.test(o.kind) && falls.some((q) => q.side === side && d > q.d - 14 && s > q.s - q.w - 26 && s < q.s + q.w * 0.6 + 5)) continue;
+          const s = s0 + r() * CH; if (inBiome(s) !== B) continue; const side = o.side || (r() < 0.5 ? -1 : 1); const d = o.d0 + (o.d1 - o.d0) * Math.pow(r(), 1.45); if (tunnelAt(s, 8) && d < 16) continue; if (o.gap && d < 70 && cleared(s, side * d)) continue; if (gapAt(s) > 0.02 && d < 60 && !o.water) continue; if (!SMALL.test(o.kind) && falls.some((q) => q.side === side && d > q.d - 14 && s > q.s - q.w - 26 && s < q.s + q.w * 0.6 + 5)) continue;
           const x = X(s) + side * d * frame(s).n; if (o.gap) { if (taken.some((t) => (t[0] - x) ** 2 + (t[1] - s) ** 2 < ((o.gap + t[2]) * 0.62) ** 2) || s - s0 < 3 || s0 + CH - s < 3) continue; taken.push([x, s, o.gap]); }
           place(o.kind, o, s, x);
         }
@@ -753,11 +782,11 @@ function createWorldView(opts) {
   };
   const TIMED = { pass: 1, birds: 1, train: 1, race: 1, botti: 1, bells: 1 };
   const actors = (SC.actors || []).map((a, i) => ({ a, seed: seedN + i * 31, s: sAtMin(a.at), t0: a.at * MIN - (a.kind === 'race' ? 9 : 0), live: null, done: false }));
-  const marks = (SC.marks || []).map((a, i) => ({ a, i, s: sAtMin(a.at), m: null }));
+  const marks = (SC.marks || []).map((a, i) => ({ a, i, s: sAtMin(a.at) + (a.ds || 0), m: null }));
   function spawnMark(q) {
     const a = q.a; let dd = a.d;
     if (a.hill) { let top = -1e9; const s0 = q.s; for (let i = -4; i <= 4; i++) for (let k = 0; k < 6; k++) { const s = s0 + i * 11; const d = a.d * (0.75 + k * 0.12); const y = groundY(X(s) + d * frame(s).n, s) - H(s); if (y > top) { top = y; q.s = s; dd = d; } } }   // auf die nächste Kuppe setzen
-    const f = frame(q.s); const x = X(q.s) + dd * f.n; const m = mesh(a.kind); m.scale.setScalar(a.s || 1); const W = waterAt(q.s); let y = groundY(x, q.s); if (a.water && W !== null) y = W; if (a.abs !== undefined) y = (W || 0) + a.abs - 0.35; if (a.d && !a.water && !a.y && a.abs === undefined) { const e = 3 * (a.s || 1); y = Math.min(y, groundY(x + e, q.s), groundY(x - e, q.s), groundY(x, q.s + e), groundY(x, q.s - e)); } if (a.kind === 'lighthouse' && W !== null) y = Math.max(y, W + 1); if (a.y && a.abs === undefined) y = Math.max(y, H(q.s)) + a.y; m.position.set(x, y, -q.s); m.rotation.y = a.yaw === 'road' ? f.yaw + (a.d > 0 && a.kind !== 'torii' ? Math.PI : 0) : (q.i * 1.7) % 6.28; if (a.y && a.abs === undefined) m.castShadow = false; world.add(m); q.m = { m, y };
+    const f = frame(q.s); const x = X(q.s) + dd * f.n; const m = mesh(a.kind); m.scale.setScalar(a.s || 1); const W = waterAt(q.s); let y = groundY(x, q.s); if (a.water && W !== null) y = W; if (a.abs !== undefined) y = (W || 0) + a.abs - 0.35; if (a.d && !a.water && !a.y && a.abs === undefined) { const e = 3 * (a.s || 1); y = Math.min(y, groundY(x + e, q.s), groundY(x - e, q.s), groundY(x, q.s + e), groundY(x, q.s - e)); } if (a.kind === 'lighthouse' && W !== null) y = Math.max(y, W + 1); if (a.y && a.abs === undefined) y = Math.max(y, H(q.s)) + a.y; m.position.set(x, y, -q.s); m.rotation.y = a.yaw === 'front' ? f.yaw - Math.PI / 2 : a.yaw === 'road' ? f.yaw + (a.d > 0 && a.kind !== 'torii' ? Math.PI : 0) : (q.i * 1.7) % 6.28; if (a.y && a.abs === undefined) m.castShadow = false; world.add(m); q.m = { m, y };
   }
 
   // ===========================================================================
@@ -771,7 +800,7 @@ function createWorldView(opts) {
     for (const k of ['zen', 'hor', 'sun', 'amb', 'gnd', 'cl', 'cd']) cur[k] = mixC(srgb(A[k]), srgb(B[k]), w);
   }
   function applySky(min, focus) {
-    skyAt(min); const el = (cur.el * Math.PI) / 180; const az = (cur.az * Math.PI) / 180; cur.amb = mixC(cur.amb, [0.86, 0.86, 0.86], 0.28); const D = U.uSunD.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    skyAt(min); const el = (cur.el * Math.PI) / 180; const az = ((cur.az - baseAt(curS)) * Math.PI) / 180; cur.amb = mixC(cur.amb, [0.86, 0.86, 0.86], 0.28); const D = U.uSunD.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     const inT = tunnelAt(curS) ? 1 : 0; tunnelK += (inT - tunnelK) * 0.05; const tk = 1 - tunnelK * 0.75;
     U.uZen.value.set(...cur.zen); U.uHor.value.set(...cur.hor); U.uSunC.value.set(...cur.sun); U.uGlow.value = cur.glow; U.uFogD.value = 1.32 / Math.min(cur.fog, Q.view * 0.98); U.uNight.value = cur.night; U.uStar.value = cur.star; U.uAur.value = cur.aur; U.uCloud.value = cur.cloud; U.uCL.value.set(...cur.cl); U.uCD.value.set(...cur.cd); U.uMoon.value = cur.moon; U.uMilky.value = cur.milky; U.uCS.value = 0.26 * clamp(cur.cloud * 1.4, 0, 1) * clamp(cur.sunI / 3, 0, 1);
     const li = clamp(cur.sunI / 3, 0, 1.1); U.uSunL.value.set(cur.sun[0] * li, cur.sun[1] * li, cur.sun[2] * li); const ai = cur.ambI / 1.4; U.uAmb.value.set(cur.amb[0] * ai, cur.amb[1] * ai, cur.amb[2] * ai);
@@ -868,9 +897,14 @@ function createWorldView(opts) {
     const min = st.tw / MIN; ground.copy(player.root.position); ground.z -= 14; applySky(min, ground); updateCamera(dt, st); sky.position.copy(camera.position); farGroup.position.set(camera.position.x, Math.min(camera.position.y, H(curS) + 4), camera.position.z); lamp.position.set(player.root.position.x - Math.sin(f.yaw) * 5, player.root.position.y + 2.4, player.root.position.z - 6);
     // Wasserfarbe folgt dem Kapitel
     const m = mixAt(curS + 60); const wa = m[0].waterC || (SC.sea ? ['#123f5c', '#3f8fa0'] : ['#1f5a70', '#74b0a8']); const wb = m[1].waterC || wa; const w1 = mixC(srgb(wa[0]), srgb(wb[0]), m[2]); const w2 = mixC(srgb(wa[1]), srgb(wb[1]), m[2]); U.uWDeep.value.set(...w1); U.uWShal.value.set(...w2);
-    if (hero) { const sp = hero.span || [0, ride.minutes]; const k = clamp((min - sp[0]) / (sp[1] - sp[0]), 0, 1); const d = lerp(hero.dist[0], hero.dist[1], k); const az = (hero.az * Math.PI) / 180; hero.mesh.position.set(Math.sin(az) * d, 0, -Math.cos(az) * d); hero.mesh.visible = !(hero.hide && min > hero.hide) && !(hero.span && min < sp[0] - 0.6); }
+    if (hero) { const sp = hero.span || [0, route.T / MIN]; const k = clamp((min - sp[0]) / (sp[1] - sp[0]), 0, 1); const d = lerp(hero.dist[0], hero.dist[1], k); const az = (hero.az * Math.PI) / 180; hero.mesh.position.set(Math.sin(az) * d, 0, -Math.cos(az) * d); hero.mesh.visible = !(hero.hide && min > hero.hide) && !(hero.span && min < sp[0] - 0.6); }
     // Ferne Stadt auf dem Hügel: rückt über die angegebene Zeit näher
-    if (SC.borgo) {
+    if (RT) { // Berge und Stadt stehen in der echten Himmelsrichtung; die Stadt ist näher gerückt und wächst beim Näherkommen
+      farGroup.rotation.y = (baseAt(curS) * Math.PI) / 180; const x = clamp(st.dist / RT.townStep, 0, RT.town.length - 1.001); const i = Math.floor(x); const e = lerp(RT.town[i][0], RT.town[i + 1][0], x - i); const n = lerp(RT.town[i][1], RT.town[i + 1][1], x - i); const real = Math.hypot(e, n);
+      if (!borgo) { borgo = mesh('borgo'); borgo.castShadow = borgo.receiveShadow = false; farGroup.add(borgo); }
+      const d = 230 + clamp(real - 700, 0, 5000) * 0.175; borgo.visible = real > 760; const up = ((RT.townAlt - (ride.alt + seriesAt(route.h, st.tw))) / Math.max(400, real)) * 1.25;
+      borgo.position.set((e / real) * d, up * d - 64, (-n / real) * d); borgo.rotation.y = -Math.atan2(e, n);
+    } else if (SC.borgo) {
       const b = SC.borgo.find((q) => min >= q.from && min < q.to); if (b && !borgo) { borgo = mesh('borgo'); borgo.castShadow = borgo.receiveShadow = false; farGroup.add(borgo); }
       if (borgo) { borgo.visible = Boolean(b); if (b) { borgo.position.set(b.x, b.y || 0, -lerp(b.z[0], b.z[1], (min - b.from) / (b.to - b.from))); borgo.rotation.y = b.yaw || 0; } }
     }

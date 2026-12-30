@@ -1,10 +1,10 @@
 'use strict';
 
 // Muss bei jeder Änderung erhöht werden – gleiche Nummer wie ?v= in index.html (alle Dateien)
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 
 // Benötigt: ftms.js, workouts.js, game.js, climbs.js, landscape.js, streetview.js, rides.js,
-// worlds.js, worldscenes.js, worldkit.js, worldview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
+// worldroutes.js, worlds.js, worldscenes.js, worldkit.js, worldview.js, worldsound.js (vorher geladen); vendor/three.min.js lädt openWorld bei Bedarf
 
 if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
@@ -23,7 +23,7 @@ if (typeof document !== 'undefined') {
     ftp: DEFAULT_FTP, mass: 90, trainerMass: DEFAULT_TRAINER_MASS, difficulty: 100, weekGoal: 120,
     autoPause: true, wakeLock: true, crr: DEFAULT_CRR, cw: DEFAULT_CW, calibratedAt: null, ftpSetAt: null,
     svKey: '', svSpacing: 25, svMax: 1200, climbView: 'sv',
-    worldQuality: 'auto', worldSound: true, worldCam: 'regie',
+    worldQuality: 'auto', worldSound: true, worldCam: 'regie', worldTrainer: 'real',
   };
 
   function load(key, fallback) {
@@ -429,8 +429,8 @@ if (typeof document !== 'undefined') {
 
   let lastSentGrade = null;
   // Steigung senden; baseCrr (z. B. Kopfsteinpflaster) optional
-  const sendSim = latestSender(async ({ grade: g, baseCrr }) => {
-    const eff = effectiveGrade(g, { difficulty: settings.difficulty, totalMass: settings.mass, trainerMass: settings.trainerMass });
+  const sendSim = latestSender(async ({ grade: g, baseCrr, difficulty = settings.difficulty }) => {
+    const eff = effectiveGrade(g, { difficulty, totalMass: settings.mass, trainerMass: settings.trainerMass });
     const crr = (baseCrr || settings.crr) * weightFactor(settings.mass, settings.trainerMass);
     const key = `${eff}|${crr.toFixed(5)}|${settings.cw}`;
     if (key === lastSentGrade) return;
@@ -578,11 +578,12 @@ if (typeof document !== 'undefined') {
     if (!ride) return;
     let alt = null;
     if (cl) alt = altAt(cl.climb.profile, cl.dist);
+    else if (wo && wo.real) alt = wo.real.ride.alt + seriesAt(wo.real.route.h, wo.t);
     else if (wr && !wr.tour) alt = wr.r.alt + seriesAt(wr.route.h, wr.tw);
     else if (mode === 'sim') alt = ride.simAlt;
     trackPush(ride.track, {
       t: (Date.now() - ride.start.getTime()) / 1000, power: live.power, cadence: live.cadence,
-      speed: cl ? cl.v * 3.6 : wr && !wr.tour ? wr.v * 3.6 : live.speed, dist: ride.km * 1000, alt,
+      speed: cl ? cl.v * 3.6 : wo && wo.real ? wo.real.v * 3.6 : wr && !wr.tour ? wr.v * 3.6 : live.speed, dist: ride.km * 1000, alt,
     });
   }
 
@@ -640,10 +641,11 @@ if (typeof document !== 'undefined') {
       ride.kJ += (live.power * dt) / 1000;
       // An einem Pass zählt die Strecke auf der Strasse (siehe climbTick), sonst das Tempo des Trainers
       // (auf der Weltreise ebenso: Meter in der Welt)
-      if (wr && !wr.tour) { const d = wr.dist - wr.kmMark; if (d > 0 && d < 150) ride.km += d / 1000; wr.kmMark = wr.dist; } else if (!cl) ride.km += (live.speed * dt) / 3600;
+      // (echte Strecken zählen ihre Meter selbst, siehe realStep)
+      if (wo && wo.real) { /* realStep */ } else if (wr && !wr.tour) { const d = wr.dist - wr.kmMark; if (d > 0 && d < 150) ride.km += d / 1000; wr.kmMark = wr.dist; } else if (!cl) ride.km += (live.speed * dt) / 3600;
       ride.powerSum += live.power * dt;
       ride.maxPower = Math.max(ride.maxPower, live.power);
-      if ((mode === 'sim' && grade >= 6) || (cl && cl.grade >= 6)) ride.steepSeconds += dt;
+      if ((mode === 'sim' && grade >= 6) || (cl && cl.grade >= 6) || (wo && wo.real && !wo.paused && wo.real.grade >= 6)) ride.steepSeconds += dt;
       if (live.cadence >= 95) ride.cadence95Seconds += dt;
       if (!cl && mode === 'sim') ride.simAlt += (grade / 100) * (live.speed * dt) / 3.6;
     }
@@ -749,7 +751,10 @@ if (typeof document !== 'undefined') {
   function allWorkouts() { return [...LIBRARY, ...customWorkouts]; }
 
   function startWorkout(id, intensity = 100) {
-    const world = worldRideById(id);
+    const base = worldRideById(id);
+    // Echte Strecke: Abschnitte und Zeiten hängen von FTP, Gewicht und Tagesform ab
+    const plan = !base || !base.real ? null : wr && wr.r.id === id ? { ride: wr.r, route: wr.route } : planWorld(base, intensity);
+    const world = plan ? plan.ride : base;
     const workout = world ? worldWorkout(world) : allWorkouts().find((w) => w.id === id);
     if (!workout) return;
     if (!canControl()) { toast('Verbinde zuerst den Trainer oder starte die Demo.'); return; }
@@ -759,6 +764,7 @@ if (typeof document !== 'undefined') {
       workout, t: 0, paused: false, autoPaused: false, intensity, samples: [], powers: [],
       segIndex: -1, cueUntil: 0, shownCues: new Set(), ergReady: false, inFree: false,
       lowCadenceSince: null, started: new Date(),
+      real: plan ? { ...plan, slope: settings.worldTrainer !== 'erg', difficulty: settings.worldTrainer === 'soft' ? 50 : 100, cobble: worldCobbleFrom(plan.ride), v: 0, dist: 0, seconds: 0, grade: 0 } : null,
     };
     if (!ride) { ride = newRide(); log('Fahrt gestartet (Workout).'); }
     log(`Workout gestartet: ${workout.name}`);
@@ -786,6 +792,29 @@ if (typeof document !== 'undefined') {
     return clampTarget(scaled, powerRange, WORKOUT_MAX_WATT);
   }
 
+  // Widerstand für die Pause senken, damit das Wieder-Antreten leicht geht
+  function easeOff() {
+    if (!wo.ergReady) return;
+    if (wo.real && wo.real.slope) sendSim({ grade: Math.min(0, wo.real.grade) }); else sendWatt(clampTarget(Math.round(settings.ftp * 0.4), powerRange));
+  }
+
+  // Echte Strecke: Die Leistung bestimmt das Tempo, das Tempo den Ort und der Ort die Zeit im Plan
+  function realStep(dt) {
+    const q = wo.real; const { route } = q;
+    const here = seriesAt(route.d, wo.t);
+    if (Math.abs(here - q.dist) > 1) { q.dist = here; q.skipped = true; }   // Abschnitt übersprungen: keine Bestzeit
+    q.grade = realGrade(route.real, q.dist);
+    const want = live.power > 0 ? Math.min(12.5, worldSpeed(live.power, q.grade, q.dist >= q.cobble ? COBBLE_WORLD_CRR : undefined)) : 0;
+    q.v += (want - q.v) * Math.min(1, dt * (want > q.v ? 0.8 : 1.2));
+    if (q.v < 0.05) q.v = 0;
+    const before = q.dist;
+    q.dist = Math.min(route.length, q.dist + q.v * dt);
+    q.seconds += dt;
+    if (ride) ride.km += (q.dist - before) / 1000;
+    wo.t = worldTimeAt(route, q.dist);
+  }
+  const woAccuracy = () => (wo.real && wo.real.slope ? accuracy(wo.samples, 5, 0.10, WORLD_SLOPE_MIN) : accuracy(wo.samples));
+
   function workoutTick(dt, now) {
     const w = wo.workout;
     // Auto-Pause: 4 s ohne Treten (nicht im Rampentest nach dem Einfahren)
@@ -794,10 +823,9 @@ if (typeof document !== 'undefined') {
     if (settings.autoPause && !rampPhase) {
       if (stopped && !wo.paused) {
         wo.paused = true; wo.autoPaused = true; log('Workout automatisch pausiert.');
-        // Widerstand senken, damit das Wieder-Antreten leicht geht
-        if (wo.ergReady) sendWatt(clampTarget(Math.round(settings.ftp * 0.4), powerRange));
+        easeOff();
       } else if (!stopped && wo.autoPaused && live.cadence > 0) {
-        wo.paused = false; wo.autoPaused = false; lastSentWatt = null; log('Workout fortgesetzt.');
+        wo.paused = false; wo.autoPaused = false; lastSentWatt = null; lastSentGrade = null; log('Workout fortgesetzt.');
       }
     }
     // Rampentest: Ende, wenn die Kadenz 6 s unter 35 U/min fällt
@@ -807,7 +835,7 @@ if (typeof document !== 'undefined') {
         else if (now - wo.lowCadenceSince > 6000) { finishWorkout(true, true); return; }
       } else wo.lowCadenceSince = null;
     }
-    if (!wo.paused) wo.t += dt;
+    if (!wo.paused) { if (wo.real) realStep(dt); else wo.t += dt; }
 
     const at = segmentAt(w, wo.t);
     if (!at) { finishWorkout(true); return; }
@@ -819,7 +847,9 @@ if (typeof document !== 'undefined') {
     wo.liveTarget = wo.paused ? null : target;
     // Trainer steuern
     if (wo.ergReady && !wo.paused) {
-      if (target === null) {
+      if (wo.real && wo.real.slope) {
+        sendSim({ grade: Math.round(wo.real.grade * 10) / 10, difficulty: wo.real.difficulty, baseCrr: wo.real.dist >= wo.real.cobble ? COBBLE_WORLD_CRR : undefined });
+      } else if (target === null) {
         if (!wo.inFree) { wo.inFree = true; lastSentGrade = null; sendGrade(0); }
       } else {
         if (wo.inFree) { wo.inFree = false; lastSentWatt = null; }
@@ -838,6 +868,7 @@ if (typeof document !== 'undefined') {
     }
     if (now < wo.cueUntil) cue = wo.cueText;
     else if (at.remaining <= 10 && !w.rampTest && at.index < w.segments.length - 1) cue = `Noch ${Math.ceil(at.remaining)} Sekunden`;
+    if (!cue && wo.real) cue = `Steigung ${fmtGrade(wo.real.grade)} %, noch ${fmt1((wo.real.route.length - wo.real.dist) / 1000)} km`;
     renderWorkout(at, target, cue);
   }
 
@@ -868,7 +899,7 @@ if (typeof document !== 'undefined') {
     if (cue) cueEl.textContent = cue;
     $('woElapsed').textContent = formatDuration(wo.t);
     $('woPauseBtn').textContent = wo.paused ? 'Weiter' : 'Pause';
-    const acc = accuracy(wo.samples);
+    const acc = woAccuracy();
     $('woStarsLive').textContent = acc === null ? '–' : `${Math.round(acc * 100)} %`;
     drawWorkoutChart($('woChart'), w, { t: wo.t, powers: wo.powers, ftp: settings.ftp, intensity: wo.intensity, window: w.rampTest });
   }
@@ -879,12 +910,8 @@ if (typeof document !== 'undefined') {
     wo.autoPaused = false;
     if (wr) setTimeout(renderWorldButtons, 0);
     log(wo.paused ? 'Workout pausiert.' : 'Workout fortgesetzt.');
-    if (wo.paused && wo.ergReady) {
-      // In der Pause leicht weitertreten können
-      sendWatt(clampTarget(Math.round(settings.ftp * 0.4), powerRange));
-    } else if (!wo.paused) {
-      lastSentWatt = null;
-    }
+    if (wo.paused) easeOff();       // in der Pause leicht weitertreten können
+    else { lastSentWatt = null; lastSentGrade = null; }
     renderWorkout();
   }
 
@@ -905,7 +932,7 @@ if (typeof document !== 'undefined') {
   function finishWorkout(completed, rampEnd = false) {
     if (!wo) return;
     const w = wo.workout;
-    const acc = accuracy(wo.samples);
+    const acc = woAccuracy();
     let stars = w.rampTest ? 0 : starsFor(acc, completed);
     let ftpResult = null;
     if (w.rampTest) {
@@ -914,7 +941,7 @@ if (typeof document !== 'undefined') {
     }
     const world = wr && !wr.tour ? worldResult() : null;
     const result = { name: w.name, id: w.id, completed, stars, accuracy: acc, rampTest: Boolean(w.rampTest), ftp: ftpResult ? ftpResult.ftp : null, best1min: ftpResult ? ftpResult.best1min : null };
-    if (world) { result.world = world.result; if (world.card && ride && ride.seconds >= 60) { savePostcard(world.card); result.world.postcard = true; } closeWorld(); }
+    if (world) { result.world = world.result; if (wo.real && completed && !wo.real.skipped) result.world.time = Math.round(wo.real.seconds); if (world.card && ride && ride.seconds >= 60) { savePostcard(world.card); result.world.postcard = true; } closeWorld(); }
     if (ride) ride.workout = result;
     if (stars > (bestStars[w.id] || 0)) { bestStars[w.id] = stars; save(STORE.best, bestStars); }
     log(`Workout beendet: ${w.name}, ${completed ? 'abgeschlossen' : 'abgebrochen'}` +
@@ -1090,7 +1117,7 @@ if (typeof document !== 'undefined') {
     wb.hidden = !wd;
     if (wd) {
       const wrd = worldRideById(w.id);
-      wb.innerHTML = `<div class="sum-items"><img src="${itemImg(wrd)}" alt=""><b>${wd.items}</b><span>von ${wd.itemsTotal} ${escapeHtml(wrd.item.many)}<br>davon ${wd.gold} golden</span></div>` +
+      wb.innerHTML = `<div class="sum-items"><img src="${itemImg(wrd)}" alt=""><b>${wd.items}</b><span>von ${wd.itemsTotal} ${escapeHtml(wrd.item.many)}<br>davon ${wd.gold} golden</span></div>${wd.time ? `<p class="sum-time">Zeit für die Strecke: <b>${formatDuration(wd.time)}</b></p>` : ''}` +
         (wd.postcard ? postcardHtml(postcards[0]) : '');
       if (w.completed) {
         const st = $('sumStamp');
@@ -1145,7 +1172,11 @@ if (typeof document !== 'undefined') {
   let postcards = load(STORE.postcards, []);
   const worldImg = (id) => `worlds/${id}.jpg`;
   const itemImg = (r) => `worlds/item-${r.item.kind}.png`;
-  const worldSpeed = (p, g) => speedForPower(p, g, settings.mass, settings.crr, settings.cw);
+  const worldSpeed = (p, g, crr) => speedForPower(p, g, settings.mass, crr || settings.crr, settings.cw);
+  const planWorld = (r, intensity = 100) => worldPlan(r, (settings.ftp * intensity) / 100, worldSpeed);
+  const worldCobbleFrom = (r) => { const q = r.stops.find((x) => x[2] === 'gasse'); return q ? q[0] * 1000 : Infinity; };
+  const fmtGrade = (g) => { const x = Math.round(g * 10) / 10; return fmt1(x === 0 ? 0 : x).replace('-', '−'); };
+  const worldMinutes = (r) => (r.real ? `ca. ${Math.round(planWorld(r).ride.estimate)}` : String(r.minutes));
   const CAM_NAMES = { regie: 'Regie', hinten: 'Hinten', nah: 'Nah dran', ego: 'Ich-Sicht', drohne: 'Drohne' };
 
   function worldPeak(r, intensity = 100) { return Math.round((Math.max(...r.segments.map((s) => Math.max(s.from, s.to))) * settings.ftp * intensity) / 100); }
@@ -1157,19 +1188,19 @@ if (typeof document !== 'undefined') {
     if (el.dataset.id === next.id) return;
     el.dataset.id = next.id;
     el.style.backgroundImage = `url("${worldImg(next.id)}")`;
-    el.innerHTML = `<span><small>Weltreise, nächste Etappe</small><b>${escapeHtml(next.country)}: ${escapeHtml(next.name)}</b><i>${next.minutes} Minuten, ${WORLD_LEVELS[next.level]}</i></span>`;
+    el.innerHTML = `<span><small>Weltreise, nächste Etappe</small><b>${escapeHtml(next.country)}: ${escapeHtml(next.name)}</b><i>${worldMinutes(next)} Minuten, ${WORLD_LEVELS[next.level]}</i></span>`;
   }
 
   function renderWorldList() {
     const box = $('worldList');
     box.innerHTML = '';
-    for (const min of [30, 45, 60]) {
+    for (const min of [30, 45, 60, 0]) {   // 0 = echte Strecken, ohne feste Dauer
       const head = document.createElement('div');
       head.className = 'w-group';
-      head.innerHTML = `<b>${min}</b><span>Minuten</span>`;
+      head.innerHTML = min ? `<b>${min}</b><span>Minuten</span>` : '<b class="w-group-text">Echte Strecke</b><span>mit echter Steigung</span>';
       const row = document.createElement('div');
       row.className = 'w-row';
-      for (const r of WORLD_RIDES.filter((x) => x.minutes === min)) {
+      for (const r of WORLD_RIDES.filter((x) => (min ? !x.real && x.minutes === min : x.real))) {
         const w = worldWorkout(r);
         const rec = (profile.world || {})[r.id];
         const best = bestStars[r.id] || 0;
@@ -1187,7 +1218,7 @@ if (typeof document !== 'undefined') {
           </div>`;
         card.addEventListener('click', () => openWorldIntro(r.id));
         row.appendChild(card);
-        requestAnimationFrame(() => drawWorkoutChart(card.querySelector('canvas'), w, { ftp: settings.ftp, t: undefined }));
+        requestAnimationFrame(() => { const cv = card.querySelector('canvas'); if (r.real) drawProfileChart(cv, { profile: worldProfile(r) }); else drawWorkoutChart(cv, w, { ftp: settings.ftp, t: undefined }); });
       }
       box.append(head, row);
     }
@@ -1206,31 +1237,45 @@ if (typeof document !== 'undefined') {
 
   // --- Startseite -------------------------------------------------------------
   function openWorldIntro(id) {
-    const r = worldRideById(id);
-    if (!r) return;
+    const base = worldRideById(id);
+    if (!base) return;
     worldIntroId = id;
+    const { ride: r, route } = planWorld(base);
     const w = worldWorkout(r);
-    const route = buildWorldRoute(r, settings.ftp, worldSpeed);
     const ld = estimateLoad(w, settings.ftp);
     $('wiImg').src = worldImg(id);
     $('wiImg').alt = `${r.country}: ${r.name}`;
     $('wiName').textContent = r.name;
     $('wiSub').textContent = `${r.country}, ${r.region}`;
     $('wiText').textContent = r.text;
-    $('wiFacts').innerHTML = [[r.minutes, 'Minuten'], [WORLD_LEVELS[r.level], 'Stufe'], [fmt1(route.length / 1000), 'km (ca.)'], [ld.tss, 'TSS']]
+    const steep = Math.max(...route.grade);
+    $('wiFacts').innerHTML = (r.real
+      ? [[`~${Math.round(r.estimate)}`, 'Minuten'], [fmt1(route.length / 1000), 'km'], [fmtInt(route.ascent), 'Hm'], [`${Math.round(steep)} %`, 'steilstes Stück']]
+      : [[r.minutes, 'Minuten'], [WORLD_LEVELS[r.level], 'Stufe'], [fmt1(route.length / 1000), 'km (ca.)'], [ld.tss, 'TSS']])
       .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
-    $('wiStops').innerHTML = r.chapters.map((c) => `<li><small>Min. ${Math.floor(c.at)}</small>${escapeHtml(c.name)}</li>`).join('');
+    $('wiStops').innerHTML = r.chapters.map((c) => `<li><small>${r.real ? `km ${fmt1(c.km)}` : `Min. ${Math.floor(c.at)}`}</small>${escapeHtml(c.name)}</li>`).join('');
     $('wiItem').src = itemImg(r);
     $('wiItemText').innerHTML = `Du fährst mit <b>${escapeHtml(r.companion.name)}</b>. Unterwegs sammelst du <b>${escapeHtml(r.item.many)}</b>: Triffst du die Zielwatt, gehört dir das Stück. Stimmt auch die Kadenz, wird es golden.`;
+    $('wiReal').hidden = !r.real;
+    if (r.real) {
+      const slow = Math.max(...route.grade) ; const pw = Math.round(settings.ftp * 0.95);
+      $('wiRealText').textContent = `Mit ${pw} W fährst du im steilsten Stück etwa ${fmt1(worldSpeed(pw, slow) * 3.6)} km/h. Reicht dir der leichteste Gang dafür nicht, nimm «Halbe Steigung»: Der Trainer lässt dich dann nur die Hälfte spüren, Tempo und Anzeige bleiben echt.`;
+      document.querySelector(`input[name="wiTr"][value="${settings.worldTrainer}"]`).checked = true;
+      worldItemHint(r);
+    }
     for (const k of [85, 100, 107]) $(`wiW${k}`).textContent = `bis ${worldPeak(r, k)} W`;
     document.querySelector('input[name="wiInt"][value="100"]').checked = true;
     $('wiFtp').hidden = Boolean(settings.ftpSetAt);
     $('wiFtp').textContent = `Gerechnet mit einer FTP von ${settings.ftp} W. Das ist noch ein Schätzwert: Fühlt es sich zu hart an, wähle «Müde» oder nimm unterwegs Intensität weg.`;
     const rec = (profile.world || {})[id];
-    $('wiBest').textContent = rec ? `${rec.count}× gefahren, bestes Ergebnis: ${rec.items} von ${rec.itemsTotal} ${r.item.many}, davon ${rec.gold} golden.` : '';
+    $('wiBest').textContent = rec ? `${rec.count}× gefahren, bestes Ergebnis: ${rec.items} von ${rec.itemsTotal} ${r.item.many}, davon ${rec.gold} golden.${rec.time ? ` Bestzeit: ${formatDuration(rec.time)}.` : ''}` : '';
     $('worldIntro').hidden = false;
     $('worldIntro').querySelector('.sheet').scrollTop = 0;
-    requestAnimationFrame(() => drawWorkoutChart($('wiChart'), w, { ftp: settings.ftp }));
+    requestAnimationFrame(() => (r.real ? drawProfileChart($('wiChart'), { profile: worldProfile(r) }) : drawWorkoutChart($('wiChart'), w, { ftp: settings.ftp })));
+  }
+  function worldItemHint(r) {
+    $('wiItemText').innerHTML = `Du fährst mit <b>${escapeHtml(r.companion.name)}</b>. Unterwegs sammelst du <b>${escapeHtml(r.item.many)}</b>: ` + (settings.worldTrainer === 'erg'
+      ? 'Triffst du die Zielwatt, gehört dir das Stück. Mit mindestens 70 U/min wird es golden.' : 'Trittst du mindestens 85 % vom Richtwert, gehört dir das Stück. Ab 100 % wird es golden.');
   }
   function closeWorldIntro() { $('worldIntro').hidden = true; }
 
@@ -1253,8 +1298,8 @@ if (typeof document !== 'undefined') {
   const nextFrame = () => new Promise((resolve) => { const t = setTimeout(resolve, 250); requestAnimationFrame(() => { clearTimeout(t); resolve(); }); });
 
   async function openWorld(id, { tour = false, intensity = 100 } = {}) {
-    const r = worldRideById(id);
-    if (!r || wr) return;
+    const base = worldRideById(id);
+    if (!base || wr) return;
     if (!tour && !canControl()) { toast('Verbinde zuerst den Trainer oder starte die Demo. Den Rundflug kannst du auch so ansehen.', 5000); return; }
     if (wo) { toast('Es läuft schon ein Workout.'); return; }
     if (cl) { toast('Beende zuerst die Pass-Fahrt.'); return; }
@@ -1265,7 +1310,7 @@ if (typeof document !== 'undefined') {
       if (!tour) { closeWorldIntro(); startWorkout(id, intensity); }
       return;
     }
-    const route = buildWorldRoute(r, (settings.ftp * intensity) / 100, worldSpeed);
+    const { ride: r, route } = planWorld(base, intensity);
     route.ftp = (settings.ftp * intensity) / 100;
     const me = {
       r, route, tour, view: null, sound: null, raf: null, last: performance.now(), tw: 0, dist: 0, kmMark: 0, v: 0, off: 0, rate: 1, p3: 0,
@@ -1279,6 +1324,8 @@ if (typeof document !== 'undefined') {
     closeWorldIntro();
     $('wvFade').className = 'wv-fade is-on is-loading';
     $('wvLoadName').textContent = r.name;
+    if (r.real) me.profile = worldProfile(r);
+    sec.classList.toggle('is-real', Boolean(r.real));
     $('wvItemImg').src = itemImg(r);
     $('wvTalk').hidden = true; $('wvPaused').hidden = true; $('wvPop').className = 'wv-pop'; $('wvChapter').className = 'wv-chapter';
     $('wvEndBtn').textContent = tour ? 'Rundflug beenden' : 'Beenden';
@@ -1290,7 +1337,7 @@ if (typeof document !== 'undefined') {
       const canvas = document.createElement('canvas');
       $('wvStage').replaceChildren(canvas);
       me.view = createWorldView({
-        canvas, THREE, ride: r, scene: WORLD_SCENES[id], route, quality, onItem: worldItem, onGate: (q) => { if (me.sound) me.sound.event('gate'); void q; },
+        canvas, THREE, ride: r, scene: worldSceneFor(WORLD_SCENES[id], route), route, quality, onItem: worldItem, onGate: (q) => { if (me.sound) me.sound.event('gate'); void q; },
         onSound: (k) => { if (me.sound) me.sound.event(k); },
       });
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); log('Weltreise: Grafik-Kontext verloren.'); worldFailed(me, new Error('Grafik wurde vom Gerät beendet')); });
@@ -1346,10 +1393,12 @@ if (typeof document !== 'undefined') {
     const rel = seriesAt(me.route.power, me.tw) / me.route.ftp;
     const tour = me.tour;
     const target = wo ? wo.liveTarget : null;
+    const slope = Boolean(wo && wo.real && wo.real.slope);
     const fresh = me.tw - me.segAt < 9;             // nach einem Wechsel braucht der Trainer ein paar Sekunden
     return {
       tw: me.tw, dist: me.dist, v: me.v, cad: tour ? 86 : live.cadence, power: tour ? me.route.power[Math.floor(me.tw)] : live.power, rel,
-      paused: !tour && Boolean(wo && wo.paused), hit: tour || fresh || worldHit(me.p3, target), cadHit: tour || worldCadenceHit(live.cadence, seg && seg.seg.cadence),
+      paused: !tour && Boolean(wo && wo.paused), hit: tour || fresh || (slope ? worldSlopeHit(me.p3, target) : worldHit(me.p3, target)),
+      cadHit: tour || (slope ? me.p3 >= target : wo && wo.real ? live.cadence >= 70 : worldCadenceHit(live.cadence, seg && seg.seg.cadence)),
     };
   }
   function worldSegAt(me) { return segmentAt({ segments: me.r.segments }, Math.min(me.tw, me.route.T - 0.5)); }
@@ -1363,13 +1412,15 @@ if (typeof document !== 'undefined') {
     if (dt <= 0) return;
     const { route } = me;
     if (me.tour) {
-      me.tw = Math.min(route.T - 1, me.tw + dt * 1.15);
+      const pace = me.r.real ? 2 : 1.15;             // die echte Strecke ist am Berg langsam
+      me.tw = Math.min(route.T - 1, me.tw + dt * pace);
       me.dist = seriesAt(route.d, me.tw);
-      me.v = seriesAt(route.v, me.tw) * 1.15;
+      me.v = seriesAt(route.v, me.tw) * pace;
       me.stopT += dt;
       if (me.stopT > 8.5 && !me.leaving) worldTourGo(me.stop + 1);
     } else {
       if (!wo) return;
+      if (wo.real) realFrame(me, dt, now); else {
       // Weltzeit folgt der Trainingszeit (die springt nur jede Sekunde), Pausen bremsen weich ab
       const want = wo.t + (wo.paused ? 0 : Math.min(1.2, (now - lastTick) / 1000));
       const diff = want - me.tw;
@@ -1385,10 +1436,22 @@ if (typeof document !== 'undefined') {
       const vn = seriesAt(route.v, me.tw) * me.rate;
       me.off = clampNumber(me.off + (me.v - vn) * dt - (me.rate > 0.5 ? me.off * dt * 0.03 : 0), -32, 46);
       me.dist = Math.min(route.length, Math.max(me.dist, seriesAt(route.d, me.tw) + me.off));
+      }
     }
     try { me.view.frame(dt, worldState(me)); } catch (err) { worldFailed(me, err); return; }
     if (me.tour || now - me.hudAt > 180) { me.hudAt = now; worldHud(me, now); }
     if (me.photo && now > me.photo) { me.photo = 0; worldPhoto(me); }
+  }
+
+  // Echte Strecke: Ort = gefahrene Meter (gerechnet einmal pro Sekunde in realStep, hier weich dazwischen)
+  function realFrame(me, dt, now) {
+    const q = wo.real;
+    const goal = q.dist + (wo.paused ? 0 : q.v * Math.min(1.2, (now - lastTick) / 1000));
+    if (Math.abs(goal - me.dist) > 80) { me.dist = goal; worldBlink(); }
+    me.v += ((wo.paused ? 0 : q.v) - me.v) * Math.min(1, dt * 1.6);
+    me.p3 += (live.power - me.p3) * Math.min(1, dt / 1.2);
+    me.dist = Math.min(me.route.length, me.dist + Math.max(0, me.v + clampNumber((goal - me.dist) * 0.5, -me.v * 0.6, 4)) * dt);
+    me.tw = worldTimeAt(me.route, me.dist);
   }
 
   function worldBlink() {
@@ -1411,7 +1474,12 @@ if (typeof document !== 'undefined') {
       if (!first && !me.tour) me.view.playShot('kran', 7);
     }
     if (me.sound) me.sound.update(me.view.ambience(), me.v, !me.tour && Boolean(wo && wo.paused));
+    const g = me.r.real ? realGrade(me.route.real, me.dist) : seriesAt(me.route.grade, me.tw);
+    $('wvGrade').textContent = fmtGrade(g);
+    $('wvGradeBox').style.setProperty('--grade', gradeColor(g));
+    $('wvWedge').setAttribute('points', g >= 0 ? `0,30 44,30 44,${(29 - Math.min(16, g) * 1.75).toFixed(1)}` : `0,30 44,30 0,${(29 + Math.max(-16, g) * 1.75).toFixed(1)}`);
     if (me.tour || !wo) return;
+    const rq = wo.real;
     while (me.said < r.says.length && me.tw >= r.says[me.said][0] * 60) { if (me.tw < r.says[me.said][0] * 60 + 12) worldTalk(me, r.says[me.said][1]); me.said++; }
     if (!me.postcard && !me.photo && me.tw >= r.photo * 60 - 5 && me.tw < r.photo * 60 + 20) { me.view.playShot('kran', 8); me.photo = now + 5000; }
 
@@ -1426,32 +1494,34 @@ if (typeof document !== 'undefined') {
     const z = zoneFor(target / settings.ftp);
     $('wvHud').style.setProperty('--zone', z.color);
     $('wvPower').textContent = String(Math.round(live.power));
-    $('wvTarget').textContent = wo.paused ? 'Pause' : `Ziel ${target} W`;
+    $('wvTarget').textContent = wo.paused ? 'Pause' : `${rq && rq.slope ? 'Richtwert' : 'Ziel'} ${target} W`;
     const tol = Math.max(12, target * 0.12) / target;
-    $('wvZone').style.left = `${50 - tol * 100}%`; $('wvZone').style.width = `${tol * 200}%`;
+    if (rq && rq.slope) { $('wvZone').style.left = '35%'; $('wvZone').style.width = '65%'; } else { $('wvZone').style.left = `${50 - tol * 100}%`; $('wvZone').style.width = `${tol * 200}%`; }
     $('wvNow').style.left = `${clampNumber((live.power / target - 0.5) * 100, 1, 99)}%`;
     $('wvCad').textContent = String(Math.round(live.cadence));
     $('wvCadGoal').textContent = at.seg.cadence ? `Ziel ${at.seg.cadence}` : '';
     $('wvCad').parentElement.classList.toggle('is-ok', worldCadenceHit(live.cadence, at.seg.cadence) && live.cadence > 0);
     const left = Math.ceil(at.remaining);
-    $('wvRemain').textContent = formatDuration(left);
+    const metres = (m) => (m >= 995 ? `${fmt1(m / 1000)} km` : `${Math.max(0, Math.round(m / 10) * 10)} m`);
+    $('wvRemain').textContent = rq ? metres(at.seg.end - me.dist) : formatDuration(left);
     const next = wo.workout.segments[at.index + 1];
-    const soon = left <= 5 && Boolean(next) && !wo.paused;
+    const soon = left <= 5 && Boolean(next) && !wo.paused && !rq;
     $('wvRemain').classList.toggle('is-soon', soon);
     if (soon && left <= 3 && me.tick !== left) { if (me.sound) me.sound.event('tick'); }
     me.tick = soon ? left : 0;
     $('wvSeg').textContent = at.seg.label || '';
-    $('wvNext').textContent = next ? `dann ${formatDuration(next.duration)} mit ${workoutTarget(next, 0)} W` : 'letzter Abschnitt';
+    $('wvNext').textContent = rq && next ? `dann ${metres(next.end - at.seg.end)} mit Ø\u00a0${fmtGrade(next.grade)}\u00a0%` : next ? `dann ${formatDuration(next.duration)} mit ${workoutTarget(next, 0)} W` : 'letzter Abschnitt';
     $('wvItems').textContent = String(me.items);
     $('wvItemsOf').textContent = `/${me.view.items.length}`;
     $('wvPaused').hidden = !wo.paused;
     $('wvKmh').textContent = fmt1(me.v * 3.6);
     $('wvKm').textContent = fmt1(ride ? ride.km : 0);
-    $('wvHm').textContent = `+${fmtInt(rideHm())}`;
+    $('wvHm').textContent = `+${fmtInt(rq ? seriesAt(me.route.up, me.tw) : rideHm())}`;
+    if (rq) $('wvAlt').textContent = fmtInt(me.r.alt + seriesAt(me.route.h, me.tw));
     $('wvKj').textContent = fmtInt(ride ? ride.kJ : 0);
-    $('wvElapsed').textContent = formatDuration(wo.t);
-    $('wvTotal').textContent = formatDuration(me.route.T);
-    if (now - me.chartAt > 1000) { me.chartAt = now; drawWorkoutChart($('wvChart'), wo.workout, { t: wo.t, powers: wo.powers, ftp: settings.ftp, intensity: wo.intensity }); }
+    $('wvElapsed').textContent = formatDuration(rq ? rq.seconds : wo.t);
+    $('wvTotal').textContent = rq ? `noch ${metres(me.route.length - me.dist)}` : `von ${formatDuration(me.route.T)}`;
+    if (now - me.chartAt > 1000) { me.chartAt = now; if (rq) drawProfileChart($('wvChart'), { profile: me.profile }, me.dist); else drawWorkoutChart($('wvChart'), wo.workout, { t: wo.t, powers: wo.powers, ftp: settings.ftp, intensity: wo.intensity }); }
   }
 
   function worldTitle(text, small) {
@@ -2898,6 +2968,7 @@ if (typeof document !== 'undefined') {
   $('clPauseBtn').addEventListener('click', toggleClimbResistance);
   $('clViewBtn').addEventListener('click', toggleClimbView);
   $('worldPromo').addEventListener('click', () => openWorldIntro($('worldPromo').dataset.id));
+  $$('input[name="wiTr"]').forEach((b) => b.addEventListener('change', () => { settings.worldTrainer = b.value; save(STORE.settings, settings); worldItemHint(worldRideById(worldIntroId)); }));
   $('wiClose').addEventListener('click', closeWorldIntro);
   $('worldIntro').addEventListener('click', (e) => { if (e.target.id === 'worldIntro') closeWorldIntro(); });
   $('wiRideBtn').addEventListener('click', () => openWorld(worldIntroId, { intensity: Number(document.querySelector('input[name="wiInt"]:checked').value) }));
@@ -3010,9 +3081,10 @@ if (typeof document !== 'undefined') {
 
   // Nur für automatische Tests: Zeit im Demo-Modus vorspulen, Pausieren simulieren
   window.__vt = {
-    get state() { return { session, mode, targetWatt, grade, wo: wo && { t: wo.t, paused: wo.paused, id: wo.workout.id }, ride, profile, settings, climbReal }; },
+    get state() { return { session, mode, targetWatt, grade, wo: wo && { t: wo.t, paused: wo.paused, id: wo.workout.id, real: wo.real && { slope: wo.real.slope, dist: wo.real.dist, v: wo.real.v, grade: wo.real.grade, seconds: wo.real.seconds, length: wo.real.route.length } }, ride, profile, settings, climbReal }; },
     fastForward(seconds) { if (wo) wo.t += seconds; },
     setRest(v) { demo.rest = v; },
+    get demoGrade() { return demo.sim ? demo.grade : null; },
     climbJump(m, secs = 0) { if (cl) { cl.dist = Math.min(cl.climb.profile.length, cl.dist + m); cl.t += secs; while (cl.splits.length * 500 <= cl.dist) cl.splits.push(cl.t); } },
     get svCount() { return cl ? cl.svCount : -1; },
     get climb() { return cl && { id: cl.climb.id, dist: cl.dist, grade: cl.grade, length: cl.climb.profile.length }; },

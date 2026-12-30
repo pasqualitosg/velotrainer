@@ -117,8 +117,8 @@ function newProfile() {
 // ride: { seconds, kJ, km, maxPower, steepSeconds, cadence95Seconds, startHour,
 //         workout?: { completed, stars, rampTest } }
 
-// Zwei Etappen in Italien zählen als ein Land
-const SAME_COUNTRY = { 'welt-montepulciano': 'welt-toskana' };
+// Mehrere Etappen in Italien zählen als ein Land
+const SAME_COUNTRY = { 'welt-montepulciano': 'welt-toskana', 'welt-gracciano': 'welt-toskana' };
 function worldCountries(p) { return new Set(Object.keys(p.world || {}).map((id) => SAME_COUNTRY[id] || id)).size; }
 
 const BADGES = [
@@ -187,6 +187,8 @@ function stampPassport(store, id, result, now = new Date()) {
       count: (prev ? prev.count : 0) + 1, first: prev ? prev.first : now.toISOString(), last: now.toISOString(),
       items: Math.max(prev ? prev.items : 0, result.items || 0), itemsTotal: result.itemsTotal || 0,
       gold: Math.max(prev ? prev.gold : 0, result.gold || 0), stars: Math.max(prev ? prev.stars : 0, result.stars || 0),
+      // Bestzeit gibt es nur auf echten Strecken
+      ...(result.time || (prev && prev.time) ? { time: Math.min(result.time || Infinity, (prev && prev.time) || Infinity) } : {}),
     },
   };
 }
