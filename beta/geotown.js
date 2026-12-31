@@ -43,7 +43,7 @@ const GEO_TOWN = (() => {
     [6797, 6808, { c: [228, 188, 110], fl: 4, sh: 'braun', gr: 'gSdA', sn: ['LIBRERIA', 'FIORI'], bw: 3.1, lamp: 1 }],
     [6808, 6818, { c: [214, 148, 104], fl: 3, sh: 'dunkelbraun', cl: 0.1, g: { m: 'fuge', c: [176, 160, 142] }, gr: 'SSDS', sn: ['ORO', 'SETA'], bw: 3.0, fb: 0.8, lamp: 1 }],
     [6818, 6830, { c: [232, 224, 202], fl: 4, sh: null, fr: 1, tc: [176, 160, 130], gr: 'AgDg', sn: ['VINO NOBILE'], bw: 3.1 }],
-    [6830, 6863, { c: [235, 210, 148], fl: 3, gh: 4.6, fr: 5, tf: 2, sh: null, win: [0.56, 1.9], top: [0.48, 1.2], gr: 'ccPccgS', bw: 3.9, bal: [2], q: 3, co: [1, 2], sn: ['ANTIQUARIATO'], lamp: 1, nopipe: 1 }],   // Palazzo Gagnoni-Grugni
+    [6830, 6863, { c: [224, 207, 174], fl: 3, gh: 4.6, sh: 'dunkelbraun', cl: 0.8, fr: 1, tf: 1, win: [0.56, 1.95], top: [0.54, 1.6], gr: 'PWWWWWW', bw: 4.0, tc: [190, 168, 126], lamp: 1, nopipe: 1 }],   // langes Haus an der Piazzetta San Bartolomeo
     [6863, 6878, { m: 'backstein', c: [184, 130, 92], fl: 3, fr: 2, tf: 1, sh: 'braun', gr: 'gDgA', sn: ['LEGATORIA'], bw: 3.6, co: [1], lamp: 1 }],  // frei
     [6878, 6896, { c: PFIRSICH, fl: 3, sh: 'gruen', gr: 'SgdA', sn: ['TESSUTI', 'MIELE'], bw: 3.1 }],                                              // frei
     [6896, 6934, { c: [226, 208, 172], fl: 3, gh: 4.2, fr: 2, tf: 1, sh: null, win: [0.55, 1.8], gr: 'hhhPhhhh', bw: 3.9, co: [1, 2], q: 3, lamp: 1 }],   // ehemaliges Jesuitenkolleg, frei
@@ -95,8 +95,8 @@ const GEO_TOWN = (() => {
     [6804.5, 6813, { c: [214, 206, 192], fl: 3, sh: 'dunkelgruen', gr: 'SDg', wood: 1, sn: ['SOLE E LUNA'], bw: 2.8 }],
     [6813, 6829, { m: 'misch', c: [178, 134, 96], fl: 3, sh: 'gruen', gr: 'ADgA', sn: ['QUADRI', 'FERRO'], bw: 3.3, lamp: 1 }],
     [6829, 6845.5, { m: 'bruch', c: [182, 164, 136], fl: 3, gh: 4.4, fr: 0, sh: null, gr: 'SggS', sn: ['RISTORANTE', 'CANTINA'], bw: 3.9, co: [1, 2], bal: [0], lamp: 1, win: [0.5, 1.7] }],   // rohes Mauerwerk mit Putzresten
-    [6845.5, 6858, { c: OCKER, fl: 3, sh: 'gruen', gr: 'SgdS', sn: ['PANE', 'VINO'], bw: 3.0, lamp: 1 }],                                            // frei
-    [6858, 6874, { c: ROSA, fl: 3, sh: 'braun', gr: 'gDgA', sn: ['LEGNO'], bw: 3.2 }],                                                               // frei
+    [6845.5, 6852, { m: 'backstein', c: [186, 140, 100], fl: 3, gh: 4.4, sh: 'gruen', cl: 0.3, fr: 0, gr: 'dg', bw: 3.0, win: [0.46, 1.4], top: [0.46, 1.35], nopipe: 1 }],   // vorspringendes Backsteinhaus
+    [6852, 6874, { m: 'misch', c: [204, 172, 130], fl: 3, gh: 4.6, sh: 'gruen', cl: 0.25, fr: 0, gr: 'DgDg.g', bw: 3.4, win: [0.46, 1.4], top: [0.46, 1.4], tr: 0.95, lamp: 2 }],   // Bruchsteinhaus mit grünen Läden
     [6874, 6890, { m: 'misch', c: [176, 132, 96], fl: 3, sh: 'dunkelgruen', gr: 'gDgA', sn: ['CANTINA'], bw: 3.3, lamp: 1 }],                       // frei
     [6890, 6905, { c: [230, 206, 158], fl: 3, sh: 'gruen', gr: 'gdSg', sn: ['ALIMENTARI'], bw: 3.2 }],                                               // frei
     [6905, 6921, { m: 'bruch', c: [188, 160, 122], fl: 3, sh: 'braun', fr: 1, gr: 'gDgG', bw: 3.3, lamp: 1 }],                                       // frei
@@ -126,7 +126,7 @@ const GEO_TOWN = (() => {
     428: { c: [232, 208, 150], fl: 3, sh: 'braun', fr: 1, gr: 'gDg.gdgSg', bw: 3.5, co: [1], lamp: 1 },
   };
   // Seitenwände, die anders aussehen als die Strassenfront
-  const side = { 148: { c: [228, 190, 142], fl: 4, sh: 'gruen', cl: 0.3, bw: 3.0, win: [0.42, 1.2] } };
+  const side = { 278: { c: [224, 207, 174], fl: 3, sh: 'dunkelbraun', cl: 0.8, fr: 1, bw: 3.8, win: [0.54, 1.8] }, 148: { c: [228, 190, 142], fl: 4, sh: 'gruen', cl: 0.3, bw: 3.0, win: [0.42, 1.2] } };
   // Höhen bis zur Traufe (m), wo die Fotos etwas anderes zeigen als die Schätzung nach Haustyp
   const h = { 953: 8.5, 167: 13.0, 44: 9.8, 48: 15.0, 53: 15.0, 26: 10.6, 136: 13.2, 148: 14.6, 72: 13.6, 70: 13.6, 75: 13.2, 80: 12.4, 79: 12.4, 217: 14.8, 393: 15.2, 278: 14.2, 400: 16.5, 387: 15.6, 391: 15.6, 351: 13.4 };
   return { from: 6300, L, R, b, side, h, skip: [97] };   // 97 = Treppe vor Sant'Agostino, auf der Karte wie ein Haus gezeichnet
