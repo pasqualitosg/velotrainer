@@ -360,7 +360,7 @@ const TIMED_RIDES = wr.WORLD_RIDES.filter((r) => !r.real);   // Fahrten mit fest
 const REAL_RIDES = wr.WORLD_RIDES.filter((r) => r.real);     // nachgebaute echte Strassen
 test('Weltreise: zehn Fahrten mit 30, 45 und 60 Min., je leicht/mittel/schwer', () => {
   assert.equal(TIMED_RIDES.length, 10);
-  assert.equal(REAL_RIDES.length, 1);
+  assert.equal(REAL_RIDES.length, 2);
   for (const m of [30, 45, 60]) {
     const set = TIMED_RIDES.filter((r) => r.minutes === m);
     assert.deepEqual([...new Set(set.map((r) => r.level))].sort(), [1, 2, 3]);
@@ -450,16 +450,30 @@ test('Echte Strecke: Länge, Höhen und Steigungen wie in den Kartendaten', () =
   for (let x = 100; x < 7100; x += 250) near(wr.realGrade(R, x), ((wr.realAlt(R, x + 15) - wr.realAlt(R, x - 15)) / 30) * 100, 0.01);
 });
 test('Echte Strecke: vermessene Landschaft passt zur Strasse', () => {
-  const base = path.join(__dirname, APP); const dir = path.join(base, 'geo', REAL_RIDES[0].geo); const data = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8')); const R = wr.worldRealData(REAL_RIDES[0]);
-  for (const [i, j] of data.tiles) assert.ok(fs.existsSync(path.join(dir, `n_${i}_${j}.jpg`)), `${i}/${j}`);
-  for (const n of ['veg.bin', 'woods.bin', 'dem.png', 'far.png', 'm_0_0.jpg', 'm_0_1.jpg', 'm_1_0.jpg', 'm_1_1.jpg']) assert.ok(fs.existsSync(path.join(dir, n)), n);
-  near(data.length, R.len, 0.2);
-  const flat = (q) => new Float32Array(q.w * q.h).fill(300); const { createGeoGround } = require(path.join(base, 'geoview.js')); const G = createGeoGround({ data, dem: flat(data.dem), far: flat(data.far) });
-  for (let s = 0; s < R.len; s += 40) near(G.at(s).h, wr.realAlt(R, s), 0.6);          // gleiche Höhe in Bild und Trainer
-  for (let s = 20; s < R.len - 20; s += 7) { const p = G.at(s); const q = G.nearRoad(p.e, p.n); near(q.s, s, 1.5); assert.ok(Math.abs(q.l) < 0.3); near(Math.hypot(p.te, p.tn), 1, 1e-6); }
-  assert.ok(data.bld.length > 900);
-  let close = 9; for (const b of data.bld) { if (b[0] === 9) continue; for (let k = 0; k < b[4]; k++) { const q = G.nearRoad(b[5][k * 2] / 10, b[5][k * 2 + 1] / 10); if (q && q.d < close) close = q.d; } }
-  assert.ok(close > 1.6, `Haus ${close} m neben der Strassenmitte`);                    // kein Haus steht auf der Fahrbahn
+  const base = path.join(__dirname, APP); const geo = require(path.join(base, 'geoview.js')); const { GEO_ROUTES } = require(path.join(base, 'georoutes.js'));
+  for (const r of REAL_RIDES) {
+    const way = GEO_ROUTES[r.geo]; const dirs = [...(way.base ? [way.base] : []), r.geo].map((n) => path.join(base, 'geo', n)); const R = wr.worldRealData(r);
+    const data = geo.geoMerge(dirs.map((d) => JSON.parse(fs.readFileSync(path.join(d, 'data.json'), 'utf8'))), dirs); const S0 = data.start || 0;
+    for (const [i, j, d] of data.tiles) assert.ok(fs.existsSync(path.join(d, `n_${i}_${j}.jpg`)), `${r.id} ${i}/${j}`);
+    assert.equal(new Set(data.tiles.map(([i, j]) => `${i}/${j}`)).size, data.tiles.length);
+    for (const d of dirs) for (const n of ['veg.bin', 'woods.bin']) assert.ok(fs.existsSync(path.join(d, n)), n);
+    for (const n of ['dem.png', 'far.png', 'm_0_0.jpg', 'm_0_1.jpg', 'm_1_0.jpg', 'm_1_1.jpg']) assert.ok(fs.existsSync(path.join(dirs[0], n)), n);
+    near(data.length - S0, R.len, 0.2); assert.equal(data.road.x.length, Math.floor((data.length - S0) / 2) + 1);
+    const flat = (q) => new Float32Array(q.w * q.h).fill(300); const G = geo.createGeoGround({ name: r.geo, data, dem: flat(data.dem), far: flat(data.far) });
+    for (let s = 0; s < R.len; s += 40) near(G.at(S0 + s).h, wr.realAlt(R, s), 0.6);          // gleiche Höhe in Bild und Trainer
+    for (let s = S0 + 20; s < data.length - 20; s += 7) { const p = G.at(s); const q = G.nearRoad(p.e, p.n); near(q.s, s, 1.5); assert.ok(Math.abs(q.l) < 0.3); near(Math.hypot(p.te, p.tn), 1, 1e-6); }
+    assert.ok(data.bld.length > 900);
+    let close = 9; for (const b of data.bld) { if (b[0] === 9) continue; for (let k = 0; k < b[4]; k++) { const q = G.nearRoad(b[5][k * 2] / 10, b[5][k * 2 + 1] / 10); if (q && q.d < close) close = q.d; } }
+    assert.ok(close > 1.6, `${r.id}: Haus ${close} m neben der Strassenmitte`);                    // kein Haus steht auf der Fahrbahn
+    const veg = geo.geoVeg(dirs.map((d) => { const b = fs.readFileSync(path.join(d, 'veg.bin')); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); })); assert.ok(veg.trees.n > 10000 && veg.trees.x.length === veg.trees.n && veg.vines.y.length === veg.vines.n);
+    for (const [a, b] of [...way.walls, ...way.posts, ...way.lamps]) assert.ok(a < b && a >= S0 && b < data.length, `${r.id} ${a}`);
+  }
+});
+test('Echte Strecken nach Montepulciano: das Schlussstück ist gleich', () => {
+  const [A, B] = REAL_RIDES.map((r) => wr.worldRealData(r)); const off = B.len - A.len; near(off, 272, 0.1);
+  for (let x = 4850; x < A.len; x += 50) near(wr.realAlt(A, x), wr.realAlt(B, x + off), 0.4);
+  const r = REAL_RIDES[1]; const { route } = wr.worldPlan(r, 200, worldSpeed); near(route.length, 7490.7, 0.1); near(wr.realAlt(B, 0), 302, 1); assert.ok(route.ascent > 300 && route.ascent < 325, String(route.ascent));
+  const end = (q) => q.stops.slice(-4).map((z) => z[1]); assert.deepEqual(end(REAL_RIDES[1]), end(REAL_RIDES[0]));
 });
 test('Echte Strecke: Fotostoffe, Bäume und Fahrer sind vollständig', () => {
   const dir = path.join(__dirname, APP, 'geo'); for (const n of ['himmel.webp', 'stoff.webp', 'stoff_n.webp', 'laub.webp', 'baum_fern.webp', 'baum_fern_n.webp', 'QUELLEN.md']) assert.ok(fs.statSync(path.join(dir, 'natur', n)).size > 500, n);
@@ -476,8 +490,8 @@ test('Echte Strecke: mehr Leistung ist schneller, weniger Gewicht auch', () => {
   p1.chapters.forEach((ch, i) => { assert.equal(ch.km, p2.chapters[i].km); if (i) assert.ok(ch.at > p2.chapters[i].at); });   // gleicher Ort, andere Zeit
 });
 test('Echte Strecke: Landschaft liegt am richtigen Kilometer, Profil für die Anzeige', () => {
-  const r = REAL_RIDES[0]; const { route } = wr.worldPlan(r, 200, worldSpeed); const raw = WORLD_SCENES[r.id]; const sc = wr.worldSceneFor(raw, route);
-  sc.marks.forEach((q, i) => near(wr.seriesAt(route.d, q.at * 60) / 1000, raw.marks[i].at, 0.002));
+  for (const x of REAL_RIDES) { const { route } = wr.worldPlan(x, 200, worldSpeed); const raw = WORLD_SCENES[x.id]; const sc = wr.worldSceneFor(raw, route); sc.marks.forEach((q, i) => near(wr.seriesAt(route.d, q.at * 60) / 1000, raw.marks[i].at, 0.002)); }
+  const r = REAL_RIDES[0]; const { route } = wr.worldPlan(r, 200, worldSpeed);
   assert.equal(wr.worldSceneFor(WORLD_SCENES['welt-toskana'], route), WORLD_SCENES['welt-toskana']);
   const pr = wr.worldProfile(r); assert.equal(pr.pts.length, pr.grades.length + 1); near(c.altAt(pr, 4000), wr.realAlt(wr.worldRealData(r), 4000), 0.1);
 });

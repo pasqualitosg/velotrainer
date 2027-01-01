@@ -118,7 +118,7 @@ function newProfile() {
 //         workout?: { completed, stars, rampTest } }
 
 // Mehrere Etappen in Italien zählen als ein Land
-const SAME_COUNTRY = { 'welt-montepulciano': 'welt-toskana', 'welt-gracciano': 'welt-toskana' };
+const SAME_COUNTRY = { 'welt-montepulciano': 'welt-toskana', 'welt-gracciano': 'welt-toskana', 'welt-caggiole': 'welt-toskana' };
 function worldCountries(p) { return new Set(Object.keys(p.world || {}).map((id) => SAME_COUNTRY[id] || id)).size; }
 
 const BADGES = [

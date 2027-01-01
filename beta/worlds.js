@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// worlds.js – «Weltreise»: elf geführte Fahrten in neun Ländern (4 × 30, 3 × 45, 3 × 60 Min.
+// worlds.js – «Weltreise»: zwölf geführte Fahrten in neun Ländern (4 × 30, 3 × 45, 3 × 60 Min.
 // und eine echte Strecke: Gracciano – Montepulciano).
 // Hier stehen Training, Geschichte und Streckenrechnung. Die Landschaften dazu
 // sind in worldscenes.js, gezeichnet wird in worldview.js.
@@ -351,6 +351,33 @@ const WORLD_RIDES = [
     talk: [[1.5, 'Siehst du die Stadt? Dort oben ist unser Ziel.'], [3.2, 'Das ist eine der steilen Stellen. Klein schalten, ruhig bleiben.'], [4.0, 'Jetzt kommt das steilste Stück, gut 12 %. Halte 200 Meter durch!'], [4.48, 'Noch eine Rampe mit 12 %, dann ist das Gröbste geschafft.'],
       [5.4, 'Hier geht es sogar ein Stück bergab. Locker weitertreten.'], [6.53, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [6.85, 'Noch 400 Meter. Gleich sind wir oben!']],
     photoKm: 5.03, tourKm: [0.15, 1.45, 2.35, 3.25, 4.3, 5.1, 6.12, 6.33, 6.52, 7.14],
+  },
+  {
+    id: 'welt-caggiole', real: 'caggiole-montepulciano', geo: 'caggiole', country: 'Italien', code: 'IT', name: 'Montepulciano über Caggiole', region: 'Toskana', stamp: 'Caggiole', minutes: 35, level: 2,
+    focus: 'Echte Strasse über Spital, Nottola und Caggiole: 312 Hm auf 7.5 km',
+    text: 'Die zweite echte Strasse von Gracciano nach Montepulciano. Zuerst flach auf der SP326 zur Kreuzung beim Spital (Ospedali Riuniti della Valdichiana), dann auf der SP17 durch Nottola und zwischen Reben und Oliven an Caggiole vorbei. Die Steigung kommt nach und nach, das steilste Stück wartet kurz vor der Stadt. Zum Schluss durch die Porta al Prato und den Corso zur Piazza Grande.',
+    companion: { name: 'Matteo', jersey: '#1f5f8b', trim: '#f3e3c3' },
+    item: { kind: 'barrel', one: 'Fässchen', many: 'Fässchen', gold: 'Goldenes Fässchen' }, scale: [0, 2, 4, 7, 9], root: 330,
+    sections: [
+      [0.4, [0.48, 0.6], 'Durch Gracciano'], [1.33, [0.62, 0.7], 'Auf der SP326 zum Spital'], [1.78, 0.85, 'Hinauf nach Nottola'], [2.2, 0.66, 'Nottola, locker rollen'],
+      [3.25, 0.84, 'Zwischen den Reben hinauf'], [3.82, 0.78, 'An Caggiole vorbei'], [4.15, 0.86, 'Durch die Olivenhaine'], [5.056, 0.95, 'Steilstück hinauf zum Rücken'],
+      [6.172, 0.7, 'Über den Rücken, erholen'], [6.512, 0.92, 'Rampe nach Sant’Agnese'], [6.652, 0.8, 'Zur Porta al Prato'], [7.257, 0.95, 'Über den Corso'], [7.4907, 0.86, 'Schlussstück zur Piazza Grande'],
+    ],
+    stops: [
+      [0, 'Gracciano', 'dorf', 'Ciao! Wir starten wieder in Gracciano, fahren heute aber aussen herum, am Spital vorbei.'],
+      [0.45, 'SP326 Richtung Spital', 'ebene', 'Jetzt auf der SP326 nach Süden. Noch ist es flach, fahr dich schön warm.'],
+      [1.24, 'Kreuzung beim Spital', 'ospedale', 'Die grosse Kreuzung: Links oben liegt das Spital, wir bleiben rechts auf der SP17.'],
+      [1.72, 'Nottola', 'nottola', 'Das ist Nottola. Hier geht es kurz bergab, lass rollen.'],
+      [2.3, 'Reben von Nottola', 'hang', 'Ab jetzt steigt die Strasse stetig, rund 5 %. Such dir einen Rhythmus.'],
+      [3.35, 'Caggiole', 'caggiole', 'Rechts unten liegt Caggiole. Hier wachsen die Trauben für den Vino Nobile.'],
+      [4.12, 'Olivenhaine', 'oliven', 'Jetzt wird es ernst: rund 8 %, fast einen Kilometer lang. Klein schalten, ruhig bleiben.'],
+      [5.072, 'Viale Calamandrei', 'viale', 'Geschafft, das Steilste liegt hinter uns! Auf dem Rücken erholen wir uns.'],
+      [6.132, 'Sant’Agnese', 'vorstadt', 'Noch eine kurze Rampe bis zur Kirche Sant’Agnese.'],
+      [6.627, 'Porta al Prato und Corso', 'gasse', 'Durch das Stadttor! Ab hier Pflaster und immer bergauf.'],
+      [7.442, 'Piazza Grande', 'piazza', 'Piazza Grande, 602 Meter! Bravissimo!'],
+    ],
+    talk: [[0.85, 'Auf dem Hügel vorne siehst du schon Montepulciano.'], [2.95, 'Eine schöne Kehre durch die Reben. Gleichmässig weitertreten.'], [4.45, 'Das ist das steilste Stück der Landstrasse, gut 9 %. Noch 400 Meter!'], [5.672, 'Hier geht es sogar ein Stück bergab. Locker weitertreten.'], [6.802, 'Oben auf dem Turm schlägt Pulcinella die Stunde.'], [7.122, 'Noch 400 Meter. Gleich sind wir oben!']],
+    photoKm: 3.1, tourKm: [0.2, 1.2, 1.9, 2.7, 3.1, 3.9, 4.6, 5.372, 6.392, 6.792, 7.412],
   },
 ];
 

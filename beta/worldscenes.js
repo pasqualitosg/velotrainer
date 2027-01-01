@@ -685,4 +685,15 @@ const WORLD_SCENES = {
   },
 };
 
+// Zweite echte Strecke (über das Spital, Nottola und Caggiole): nur Ersatz, falls die vermessene Landschaft fehlt. Ab Viale Calamandrei gleich wie oben, 272 m später.
+WORLD_SCENES['welt-caggiole'] = (() => {
+  const S = WORLD_SCENES['welt-gracciano']; const B = S.biomes; const late = (a) => a.filter((m) => m.at >= 4.79).map((m) => ({ ...m, at: m.at + 0.272 }));
+  return {
+    ...S, sky: S.sky, weather: [{ from: 0, to: 6.1, kind: 'pollen', k: 0.7 }, { from: 7.42, to: 7.6, kind: 'confetti' }],
+    biomes: { ...B, ospedale: { ...B.viale, rows: B.ebene.rows }, nottola: B.dorf, caggiole: B.oliven },
+    marks: [wL(1.45, 'condo', -60, { yaw: 'road', s: 1.5, clear: 20 }), wL(2.45, 'podere', 30, { yaw: 'road' }), wL(3.5, 'podere', 34, { yaw: 'road' }), ...late(S.marks)],
+    actors: [{ kind: 'pass', geo: 'ape', at: 0.8 }, { kind: 'pass', geo: 'vespa', at: 2.6 }, { kind: 'pass', geo: 'ape', at: 4.0 }, { kind: 'birds', geo: 'swallows', at: 1.1 }, { kind: 'birds', geo: 'swallows', at: 3.2 }, ...late(S.actors)],
+  };
+})();
+
 if (typeof module !== 'undefined' && module.exports) module.exports = { WORLD_SCENES };

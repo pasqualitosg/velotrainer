@@ -455,6 +455,28 @@ def main():
             check('Echte Strecke: Stempel, aber keine Bestzeit nach Überspringen', rec['count'] == 1 and 'time' not in rec)
             page.click('#sumCloseBtn')
 
+        # Zweite echte Strecke über das Spital, Nottola und Caggiole
+        if page.locator('.w-card[data-id="welt-caggiole"]').count():
+            page.click('.tabbar-btn[data-go="world"]')
+            page.click('.w-card[data-id="welt-caggiole"]')
+            page.wait_for_timeout(500)
+            facts = page.inner_text('#wiFacts')
+            check('Strecke über Caggiole: Startseite mit Kilometern und Höhenmetern', '7.5' in facts and '312' in facts and page.is_visible('#wiReal'))
+            page.screenshot(path=str(SHOTS / '37_caggiole_start.png'))
+            page.click('#wiRideBtn')
+            page.wait_for_function('window.__vt.world && window.__vt.world.ready', timeout=120000)
+            page.wait_for_timeout(4000)
+            check('Strecke über Caggiole: vermessene Landschaft geladen', page.evaluate('window.__vt.world.geo') is True and abs(page.evaluate('window.__vt.state.wo.real.length') - 7490.7) < 1)
+            page.evaluate("window.__vt.fastForward(worldTimeAt(worldPlan(worldRideById('welt-caggiole'), window.__vt.state.settings.ftp, (p, g, c) => speedForPower(p, g, window.__vt.state.settings.mass, c || window.__vt.state.settings.crr, window.__vt.state.settings.cw)).route, 4350) - window.__vt.state.wo.t)")
+            page.wait_for_timeout(7000)
+            q = page.evaluate('window.__vt.state.wo'); shown = float(page.inner_text('#wvGrade').replace('−', '-'))
+            check(f'Strecke über Caggiole: Steigung im Steilstück ({shown} %)', 6 < shown < 11 and abs(shown - q['real']['grade']) < 0.8)
+            page.screenshot(path=str(SHOTS / '38_caggiole_berg.png'))
+            page.evaluate('window.__vt.addRideSeconds(1200, 170)')
+            page.evaluate('window.__vt.fastForward(9000)')
+            page.wait_for_selector('#summary:not([hidden])', timeout=60000)
+            page.click('#sumCloseBtn')
+
         # Querformat
         page.set_viewport_size({'width': 852, 'height': 393})
         page.click('.tabbar-btn[data-go="ride"]')
